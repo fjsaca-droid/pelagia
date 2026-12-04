@@ -826,7 +826,7 @@ body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
 <div id="abajo">
 <div id="lect" aria-live="polite"><span id="lect_t"></span><button class="wpb" id="lect_wp">+ WP</button><button id="lect_x" aria-label="Cerrar lectura">×</button></div>
 <div id="inst" aria-live="polite">
-<div><small>Nudos</small><b id="i_sog">--</b></div>
+<div><small id="i_sogn">Nudos</small><b id="i_sog">--</b></div>
 <div><small>Rumbo</small><b id="i_cog">--</b></div>
 <div><small id="i_wpn">Waypoint</small><b id="i_wp">--</b></div>
 </div>
@@ -870,6 +870,17 @@ h3{font-size:17px;margin:18px 0 6px}
 .wp .acc .btn{flex:1}
 .imgs img{width:100%;border-radius:10px;margin:6px 0;background:#fff}
 .nota{color:var(--mute);font-size:13px}
+.seg3{grid-template-columns:repeat(3,1fr)}.seg3 button{min-height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font-size:15px;cursor:pointer}
+.chips button.on{border-color:var(--acc);background:rgba(61,214,208,.18)}
+body.sol .chips button.on{background:#000;color:#fff}
+.sel{flex:1;min-width:0;min-height:48px;font-size:16px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 10px}
+.num,.txt{font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.num{width:76px;text-align:right}.txt{flex:1;min-width:140px}
+#seg_combo button.mia{border-style:dashed}
+[hidden]{display:none!important}
+.tg .num{width:76px;height:44px}
 .acerca{padding:14px 0 4px}.acerca img{height:40px;width:auto}.acerca .logo-c{display:none}body.sol .acerca .logo-o{display:none}body.sol .acerca .logo-c{display:inline}
 #aviso{background:#3a2a10;color:#FFD38A;padding:10px 12px;border-radius:10px;font-size:14px;display:none;margin:8px 0}
 body.sol #aviso{background:#FFF1C9;color:#000}
@@ -877,7 +888,11 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div id="velo"></div>
 <section class="hoja" id="h_capas" aria-label="Capas" role="dialog">
 <div class="asa"><h2>Capas</h2><button data-cierra aria-label="Cerrar">×</button></div>
-<p class="nota" style="margin:0">Fondo del mapa</p>
+<p class="nota" style="margin:0">Combinaciones rápidas: un toque pone varias capas a la vez.</p>
+<div class="seg" id="seg_combo"></div>
+<div class="fila" style="margin-top:-4px"><input id="combo_nom" class="txt" type="text" maxlength="24" placeholder="Nombre (ej. Mi marlín)" aria-label="Nombre de la combinación">
+<button class="btn" id="b_combo_g">Guardar la actual</button><button class="btn" id="b_combo_b" hidden>Borrar</button></div>
+<h3>Fondo del mapa</h3>
 <div class="seg" id="seg_base"></div>
 <h3>Encima</h3>
 <p class="nota" style="margin:0">Una segunda capa transparente sobre el fondo.</p>
@@ -885,14 +900,13 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <label class="tg" for="r_op"><span>Transparencia de la capa de encima</span><input id="r_op" type="range" min="15" max="90" value="50" style="width:45%"></label>
 <h3>Flechas</h3>
 <div id="tgs_flechas"></div>
-<h3>Puerto de salida</h3>
-<p class="nota" style="margin:0">Distancias y rumbos se miden desde aquí (o desde tu posición cuando el GPS está activo).</p>
-<div class="seg" id="seg_puerto" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
 <details class="mas"><summary>Más capas</summary><div id="tgs"></div></details>
+<div class="fila"><button class="btn" id="b_aj2" style="flex:1">Ajustes (puerto, unidades, lancha…) ›</button></div>
 </section>
 <section class="hoja" id="h_rep" aria-label="Reporte y waypoints" role="dialog">
 <div class="asa"><h2>Reporte del __TITULO__</h2><button data-cierra aria-label="Cerrar">×</button></div>
 <div id="aviso"></div>
+<div class="chips" id="fav_rap" style="margin:6px 0"></div>
 <div id="desde" class="desde"></div>
 <details><summary class="nota" style="min-height:44px;display:flex;align-items:center">Reporte técnico completo</summary><pre>__REPORTE__</pre></details>
 <p class="nota">Actualizado __HORA__</p>
@@ -908,11 +922,38 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <img src="clorofila.png?v=__VER__" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=__VER__" alt="Temperatura regional" loading="lazy"></div>
 
 </section>
-<section class="hoja" id="h_info" aria-label="Acerca de Pelagia" role="dialog">
-<div class="asa"><h2>Acerca de</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<section class="hoja" id="h_aj" aria-label="Ajustes" role="dialog">
+<div class="asa"><h2>Ajustes</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<h3 style="margin-top:4px">Sin señal</h3>
+<div class="desde" id="aj_off">Revisando…</div>
+<div class="fila"><button class="btn prim" id="b_actualizar">Actualizar ahora</button><span class="nota" id="msg_act"></span></div>
+<h3 id="t_puerto">Puerto de salida</h3>
+<p class="nota" style="margin:0">Distancias, rumbos y el reporte se miden desde aquí (o desde tu posición con el GPS activo).</p>
+<div class="fila"><select id="sel_puerto" class="sel" aria-label="Puerto de salida"></select><button class="btn" id="b_fav" aria-pressed="false">☆ Favorito</button></div>
+<h3>Unidades</h3>
+<p class="nota" style="margin:0">Temperatura</p><div class="seg seg3" id="u_t"></div>
+<p class="nota" style="margin:0">Profundidad</p><div class="seg seg3" id="u_p"></div>
+<p class="nota" style="margin:0">Velocidad</p><div class="seg seg3" id="u_v"></div>
+<h3>Mi lancha</h3>
+<label class="tg" for="aj_vel"><span>Velocidad de crucero</span><span><input id="aj_vel" class="num" type="number" inputmode="decimal" min="1" max="150" step="1"> <span id="aj_velu">nudos</span></span></label>
+<label class="tg" for="aj_gph"><span>Consumo</span><span><input id="aj_gph" class="num" type="number" inputmode="decimal" min="0" max="500" step="1" placeholder="0"> gal/h</span></label>
+<p class="nota">El reporte y la lectura al tocar el mapa usan esto para darte tiempo de llegada y, si pones el consumo, los galones de ida y vuelta.</p>
+<h3>Profundidades</h3>
+<p class="nota" style="margin:0 0 6px">Líneas que se dibujan (toca para quitar o poner):</p>
+<div class="chips" id="aj_niv"></div>
+<label class="tg" for="aj_etqp"><span>Números en las líneas</span><input id="aj_etqp" type="checkbox"></label>
+<label class="tg" for="aj_etqpto"><span>Nombres de los puertos</span><input id="aj_etqpto" type="checkbox"></label>
+<h3>Pantalla</h3>
+<label class="tg" for="aj_sol"><span>Modo Sol (alto contraste)</span><input id="aj_sol" type="checkbox"></label>
+<label class="tg" for="aj_wake"><span>Mantener la pantalla encendida</span><input id="aj_wake" type="checkbox"></label>
+<p class="nota">Con el GPS activo la pantalla ya se queda encendida; esto la deja encendida siempre que Pelagia esté abierta.</p>
+<h3>Restablecer</h3>
+<p class="nota" style="margin:0">Vuelve a los ajustes de fábrica. Tus waypoints no se borran.</p>
+<div class="fila"><button class="btn" id="b_reset">Restablecer ajustes</button></div>
+<h3>Acerca de</h3>
 <div class="acerca"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt="Pelagia"></div>
 <p>Cartas satelitales de pesca del Pacífico de Centroamérica: temperatura, clorofila, nubes, profundidades, viento, olas y corrientes. Se actualiza cada mañana.</p>
-<h3>Fuentes de datos</h3>
+<h4 style="margin:12px 0 4px">Fuentes de datos</h4>
 <p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML.
 Marcas náuticas: © colaboradores de OpenStreetMap / OpenSeaMap (ODbL). Ayuda para pescar: no usar como equipo de navegación.</p>
 <p class="nota">Actualizado __HORA__</p>
@@ -951,8 +992,22 @@ function valor(gr, lat, lon) {
   return gr.v[i * gr.nlon + j];
 }
 
+// --- ajustes (unidades, lancha, profundidades, pantalla) ---
+const NIVELES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000];
+const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"]};
+let AJ = Object.assign({}, AJ0, leer("ajustes", {}));
+const guardaAJ = () => guardar("ajustes", AJ);
+const fT = (f, d) => { if (f == null) return "sin dato"; if (d == null) d = 1;
+  return AJ.t === "C" ? ((f - 32) * 5 / 9).toFixed(1) + " °C" : f.toFixed(d) + " °F"; };
+const fP = m => AJ.p === "m" ? Math.round(m).toLocaleString("es") + " m" : AJ.p === "bz" ? Math.round(m / 1.8288).toLocaleString("es") + " brazas" : pies(m).toLocaleString("es") + " ft";
+const fPc = m => fP(m).replace(" brazas", " bz");
+const fV = (kn, d) => AJ.v === "kmh" ? (kn * 1.852).toFixed(d || 0) + " km/h" : kn.toFixed(d || 0) + " nudos";
+const fOla = ft => AJ.p === "m" ? (ft * 0.3048).toFixed(1) + " m" : ft.toFixed(1) + " ft";
+const fTiempo = h => { const m = Math.max(1, Math.round(h * 60)); return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min"; };
+const viaje = d => { const h = d / AJ.vel; return "≈ " + fTiempo(h) + (AJ.gph > 0 ? " · " + Math.round(2 * h * AJ.gph) + " gal ida y vuelta" : ""); };
+
 // --- modo Sol ---
-const ponerSol = on => { document.body.classList.toggle("sol", on); $("b_sol").setAttribute("aria-pressed", on); $("b_sol").textContent = on ? "Noche" : "Sol"; guardar("sol", on); };
+const ponerSol = on => { document.body.classList.toggle("sol", on); $("b_sol").setAttribute("aria-pressed", on); $("b_sol").textContent = on ? "Noche" : "Sol"; guardar("sol", on); if ($("aj_sol")) $("aj_sol").checked = on; };
 ponerSol(leer("sol", false));
 $("b_sol").addEventListener("click", () => ponerSol(!document.body.classList.contains("sol")));
 
@@ -966,6 +1021,7 @@ document.querySelectorAll(".hoja").forEach(h => { let y0 = null;
   h.addEventListener("touchstart", e => { y0 = h.scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
   h.addEventListener("touchend", e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) cerrar(); y0 = null; }, {passive: true}); });
 $("b_capas").addEventListener("click", () => abrir("h_capas"));
+$("b_aj2").addEventListener("click", () => abrir("h_aj"));
 $("b_mas").addEventListener("click", () => abrir("h_rep"));
 $("b_chip").addEventListener("click", () => abrir("h_rep"));
 
@@ -974,8 +1030,9 @@ if (matchMedia("(pointer:fine)").matches) L.control.zoom({position: "topright"})
 // escala en millas nauticas
 // boton "Acerca de" (fuentes y creditos)
 const info = L.control({position: "bottomleft"});
-info.onAdd = () => { const b = L.DomUtil.create("button", "infobtn"); b.type = "button"; b.setAttribute("aria-label", "Acerca de Pelagia y fuentes de datos"); b.textContent = "i";
-  L.DomEvent.disableClickPropagation(b); b.addEventListener("click", () => abrir("h_info")); return b; };
+info.onAdd = () => { const b = L.DomUtil.create("button", "infobtn"); b.type = "button"; b.setAttribute("aria-label", "Ajustes");
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>';
+  L.DomEvent.disableClickPropagation(b); b.addEventListener("click", () => abrir("h_aj")); return b; };
 info.addTo(mapa);
 const escalaMN = L.control({position: "bottomright"});
 escalaMN.onAdd = () => { const d = L.DomUtil.create("div", "escala-mn"); d.innerHTML = "<span></span>"; return d; };
@@ -1022,14 +1079,19 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   base[actual].addTo(mapa);
   const pintaLey = () => { const l = C.leyendas[actual] || C.leyendas.sst; const d = $("leyenda");
     d.querySelector(".barra").style.background = "linear-gradient(90deg," + l.grad + ")";
-    const s = d.querySelectorAll(".ext span"); s[0].textContent = l.bajo; s[1].textContent = l.alto; };
+    const s = d.querySelectorAll(".ext span"), k = C.leyendas[actual] ? actual : "sst";
+    const conv = x => { const n = parseFloat(String(x).replace(/\s/g, "")); if (isNaN(n)) return x;
+      if (k === "sst" || k === "nubes") return fT(n, n % 1 ? 1 : 0); if (k === "fondo") return fPc(n * 0.3048); if (k === "olas") return fOla(n).replace(".0", ""); return x; };
+    s[0].textContent = conv(l.bajo); s[1].textContent = conv(l.alto); };
   const seg = $("seg_base");
   const pintaSeg = () => seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
   for (const k of ["sst", "chl", "fondo", "olas", "nubes"]) { if (!base[k]) continue;
     const b = document.createElement("button"); b.dataset.k = k; b.innerHTML = "<span></span><small></small>";
     b.firstChild.textContent = NOMBRES[k][0]; b.lastChild.textContent = NOMBRES[k][1];
-    b.addEventListener("click", () => { mapa.removeLayer(base[actual]); actual = k; base[k].addTo(mapa); guardar("base", k); pintaLey(); pintaSeg(); if (k === "fondo") cargarProf(); refrescarLect(); cerrar(); });
+    b.addEventListener("click", () => { ponerBase(k); cerrar(); });
     seg.appendChild(b); }
+  function ponerBase(k) { if (!base[k]) return; mapa.removeLayer(base[actual]); actual = k; base[k].addTo(mapa); guardar("base", k); pintaLey(); pintaSeg();
+    if (k === "fondo") cargarProf(); refrescarLect(); setTimeout(ponerEnc, 0); }
   pintaLey(); pintaSeg();
   // ----- capa encima, con transparencia -----
   const encima = {};
@@ -1056,25 +1118,39 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const elegido = leer("puerto", "La Libertad");
   const pp0 = listaPuertos.find(p => p.nombre === elegido) || listaPuertos.find(p => p.nombre === "La Libertad") || listaPuertos[0];
   if (pp0) LIB = {lat: pp0.lat, lon: pp0.lon, nombre: pp0.nombre};
-  const segP = $("seg_puerto");
-  const pintaP = () => segP.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.n === LIB.nombre); b.setAttribute("aria-pressed", b.dataset.n === LIB.nombre); });
-  listaPuertos.forEach(p => { const b = document.createElement("button"); b.dataset.n = p.nombre; b.textContent = p.nombre; b.style.minHeight = "48px";
-    b.addEventListener("click", () => { LIB = {lat: p.lat, lon: p.lon, nombre: p.nombre}; guardar("puerto", p.nombre); pintaP(); refrescarLect(); reporteDesde(); });
-    segP.appendChild(b); });
-  pintaP();
+  const selP = $("sel_puerto");
+  const ponerPuerto = p => { LIB = {lat: p.lat, lon: p.lon, nombre: p.nombre}; guardar("puerto", p.nombre); pintaP(); refrescarLect(); reporteDesde(); };
+  function pintaP() {
+    selP.innerHTML = "";
+    const fav = listaPuertos.filter(p => AJ.favs.includes(p.nombre)), resto = listaPuertos.filter(p => !AJ.favs.includes(p.nombre));
+    for (const [lab, arr] of [["Favoritos", fav], ["Todos", resto]]) { if (!arr.length) continue;
+      const g = document.createElement("optgroup"); g.label = lab;
+      arr.forEach(p => { const o = document.createElement("option"); o.value = p.nombre; o.textContent = p.nombre; g.appendChild(o); }); selP.appendChild(g); }
+    selP.value = LIB.nombre;
+    const es = AJ.favs.includes(LIB.nombre); $("b_fav").textContent = es ? "★ Favorito" : "☆ Favorito"; $("b_fav").setAttribute("aria-pressed", es);
+    const fr = $("fav_rap"); fr.innerHTML = "";
+    fav.forEach(p => { const b = document.createElement("button"); b.textContent = p.nombre; b.classList.toggle("on", p.nombre === LIB.nombre && !pos);
+      b.addEventListener("click", () => ponerPuerto(p)); fr.appendChild(b); });
+    const o = document.createElement("button"); o.textContent = "Otro puerto…"; o.addEventListener("click", () => { abrir("h_aj"); $("t_puerto").scrollIntoView(); }); fr.appendChild(o);
+  }
+  selP.addEventListener("change", () => { const p = listaPuertos.find(q => q.nombre === selP.value); if (p) ponerPuerto(p); });
+  $("b_fav").addEventListener("click", () => { const n = LIB.nombre;
+    AJ.favs = AJ.favs.includes(n) ? AJ.favs.filter(x => x !== n) : AJ.favs.concat(n); guardaAJ(); pintaP(); });
 
   // --- capas extra ---
   const sobre = {};
   let etiqProf = L.layerGroup();
   const capaProf = L.layerGroup();
   sobre.prof = ["Líneas de profundidad", capaProf, true];
+  let FCPROF = null;
   function armarProf(fc) {
-    if (!fc) return;
-    L.geoJSON(fc, {style: f => ({color: "#000", weight: f.properties.m >= 1000 ? 1 : 0.8, opacity: 0.7})})
-      .bindTooltip(l => pies(l.feature.properties.m) + " pies (" + Math.round(l.feature.properties.m) + " m)", {sticky: true}).addTo(capaProf);
-    fc.features.forEach(f => { const c = f.geometry.coordinates; if (c.length < 25) return;
+    if (!fc) return; FCPROF = fc; capaProf.clearLayers(); etiqProf.clearLayers();
+    const quiere = f => AJ.niv.includes(pies(f.properties.m));
+    L.geoJSON(fc, {filter: quiere, style: f => ({color: "#000", weight: f.properties.m >= 1000 ? 1 : 0.8, opacity: 0.7})})
+      .bindTooltip(l => fP(l.feature.properties.m), {sticky: true}).addTo(capaProf);
+    fc.features.forEach(f => { const c = f.geometry.coordinates; if (c.length < 25 || !quiere(f)) return;
       for (const k of [Math.floor(c.length / 3), Math.floor(2 * c.length / 3)])
-        etiqProf.addLayer(L.marker([c[k][1], c[k][0]], {interactive: false, icon: L.divIcon({className: "prof", iconSize: null, html: pies(f.properties.m).toLocaleString("es") + " ft"})})); });
+        etiqProf.addLayer(L.marker([c[k][1], c[k][0]], {interactive: false, icon: L.divIcon({className: "prof", iconSize: null, html: fPc(f.properties.m)})})); });
     etiquetas();
   }
   sobre.cortes = ["Cortes de temperatura", L.geoJSON(C.cortes, {style: {color: "#fff", weight: 2}, interactive: false}), true];
@@ -1098,32 +1174,34 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     L.polyline(flechas(D.viento, 0.32, 25, 1), {color: "#fff", weight: 2, interactive: false})])];
   if (D.corr) FL.corr = ["Corrientes", L.layerGroup([L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#000", weight: 3.5, opacity: 0.5, interactive: false}),
     L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#FFD23F", weight: 1.8, interactive: false})])];
-  const estF = leer("flechas", {});
+  const estF = leer("flechas", {}), TF = {};
   if (!Object.keys(FL).length) $("tgs_flechas").innerHTML = '<p class="nota">Viento y corrientes todavía no están disponibles en este reporte.</p>';
   for (const [k, [nom, capa]] of Object.entries(FL)) {
     if (estF[k]) capa.addTo(mapa);
     const lab = document.createElement("label"); lab.className = "tg"; lab.innerHTML = "<span></span><input type='checkbox'>";
     lab.firstChild.textContent = nom; const inp = lab.querySelector("input"); inp.checked = !!estF[k];
-    inp.addEventListener("change", () => { inp.checked ? capa.addTo(mapa) : mapa.removeLayer(capa); estF[k] = inp.checked; guardar("flechas", estF); });
+    TF[k] = on => { inp.checked = on; on ? capa.addTo(mapa) : mapa.removeLayer(capa); estF[k] = on; guardar("flechas", estF); };
+    inp.addEventListener("change", () => TF[k](inp.checked));
     $("tgs_flechas").appendChild(lab); }
   const puertosLbl = L.layerGroup(), puertosPt = L.layerGroup();
   C.puertos.forEach(p => { puertosPt.addLayer(L.circleMarker([p.lat, p.lon], {radius: 5, color: "#fff", weight: 2, fillColor: "#e33", fillOpacity: 1, interactive: false}));
     puertosLbl.addLayer(L.marker([p.lat, p.lon], {interactive: false, icon: L.divIcon({className: "pto", iconSize: null, html: esc(p.nombre)})})); });
   sobre.puertos = ["Puertos", puertosPt, true];
-  const estado = leer("sobre", {});
+  const estado = leer("sobre", {}), TG = {};
   const tgs = $("tgs");
   for (const [k, [nom, capa, def]] of Object.entries(sobre)) {
     const on = estado[k] == null ? def : estado[k];
     if (on) capa.addTo(mapa);
     const lab = document.createElement("label"); lab.className = "tg"; lab.innerHTML = "<span></span><input type='checkbox'>";
     lab.firstChild.textContent = nom; const inp = lab.querySelector("input"); inp.checked = on;
-    inp.addEventListener("change", () => { inp.checked ? capa.addTo(mapa) : mapa.removeLayer(capa); estado[k] = inp.checked; guardar("sobre", estado); etiquetas(); });
+    TG[k] = on => { inp.checked = on; on ? capa.addTo(mapa) : mapa.removeLayer(capa); estado[k] = on; guardar("sobre", estado); etiquetas(); };
+    inp.addEventListener("change", () => TG[k](inp.checked));
     tgs.appendChild(lab);
   }
   const etiquetas = () => { const z = mapa.getZoom();
     if (z >= 8 && !PROF) cargarProf();
-    (z >= 9.5 && mapa.hasLayer(capaProf)) ? etiqProf.addTo(mapa) : etiqProf.remove();
-    (z >= 7.5 && mapa.hasLayer(puertosPt)) ? puertosLbl.addTo(mapa) : puertosLbl.remove(); };
+    (AJ.etqProf && z >= 9.5 && mapa.hasLayer(capaProf)) ? etiqProf.addTo(mapa) : etiqProf.remove();
+    (AJ.etqPto && z >= 7.5 && mapa.hasLayer(puertosPt)) ? puertosLbl.addTo(mapa) : puertosLbl.remove(); };
   mapa.on("zoomend", etiquetas); etiquetas();
 
   // --- lectura al tocar (sin burbuja) ---
@@ -1134,16 +1212,16 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     let p = valor(D.prof_fina, ll.lat, ll.lng); if (p == null) p = valor(D.prof, ll.lat, ll.lng);
     const [d, br] = distRumbo(pos || L.latLng(LIB.lat, LIB.lon), ll);
     const partes = [];
-    partes.push(t == null ? "sin dato" : t.toFixed(1) + " °F");
+    partes.push(fT(t));
     if (c != null) partes.push(c < 0.15 ? "agua azul" : c < 0.4 ? "verde-azul" : "agua verde");
-    if (p != null && p > 0) partes.push(pies(p).toLocaleString("es") + " ft");
+    if (p != null && p > 0) partes.push(fP(p));
     const w = vec(D.viento, ll.lat, ll.lng), cr = vec(D.corr, ll.lat, ll.lng), ol = valor(D.olas, ll.lat, ll.lng);
     const extra = [];
-    if (w) extra.push("viento " + w.vel.toFixed(0) + " kn del " + rumboTxt(w.hacia + 180));
-    if (ol != null) extra.push("olas " + ol.toFixed(1) + " ft");
-    if (cr) extra.push("corriente " + cr.vel.toFixed(1) + " kn al " + rumboTxt(cr.hacia));
+    if (w) extra.push("viento " + fV(w.vel) + " del " + rumboTxt(w.hacia + 180));
+    if (ol != null) extra.push("olas " + fOla(ol));
+    if (cr) extra.push("corriente " + fV(cr.vel, 1) + " al " + rumboTxt(cr.hacia));
     return "<b>" + partes.join(" · ") + "</b><br>" + gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + d.toFixed(1) + " mn " + br.toFixed(0) + "° " +
-      (pos ? "de tu posición" : "de " + esc(LIB.nombre)) + (extra.length ? "<br>" + extra.join(" · ") : "");
+      (pos ? "de tu posición" : "de " + esc(LIB.nombre)) + " " + viaje(d) + (extra.length ? "<br>" + extra.join(" · ") : "");
   };
   const refrescarLect = () => { if (lectLL) $("lect_t").innerHTML = textoPunto(lectLL); };
   mapa.on("click", e => { lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
@@ -1198,7 +1276,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     });
   }
   function actualizar() {
-    $("i_sog").textContent = sog == null ? "--" : sog.toFixed(1);
+    $("i_sogn").textContent = AJ.v === "kmh" ? "km/h" : "Nudos";
+    $("i_sog").textContent = sog == null ? "--" : (AJ.v === "kmh" ? sog * 1.852 : sog).toFixed(1);
     $("i_cog").textContent = cog == null ? "--" : cog.toFixed(0) + "°";
     const w = activo != null ? wps[activo] : null;
     if (w && pos) {
@@ -1238,7 +1317,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     } catch (e) { aviso("GPS bloqueado en este visor. Usa «Simular viaje»."); abrir("h_rep"); }
     actualizar();
   }
-  function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; mantenerPantalla(false); actualizar(); }
+  function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; if (!AJ.wake) mantenerPantalla(false); actualizar(); }
   function simular() {
     if (simT) { clearInterval(simT); simT = null; $("b_sim").textContent = "Simular viaje"; return; }
     if (!pos) nuevaPos(L.latLng(LIB.lat - 0.05, LIB.lon), 0, 180);
@@ -1246,7 +1325,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     simT = setInterval(() => {
       let br = cog == null ? 180 : cog;
       if (activo != null && wps[activo]) { const [d, b] = distRumbo(pos, L.latLng(wps[activo].lat, wps[activo].lon)); br = b; if (d < 0.2) { simular(); return; } }
-      ultima = null; nuevaPos(destino(pos, br, 22 * 30 / 3600), 22, br);
+      ultima = null; nuevaPos(destino(pos, br, AJ.vel * 30 / 3600), AJ.vel, br);
     }, 1000);
   }
   $("b_centrar").addEventListener("click", () => {
@@ -1290,19 +1369,100 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     add("b", "Desde " + nombre);
     if (mejor && mejor.d <= 120) {
       const t = valor(D.sst, mejor.lat, mejor.lon), c = valor(D.chl, mejor.lat, mejor.lon);
-      add("div", "Corte más cercano: " + mejor.d.toFixed(0) + " mn al " + mejor.br.toFixed(0) + "°" + (t == null ? "" : ", " + t.toFixed(1) + " °F") + ", " + clase(c) + ".");
+      add("div", "Corte más cercano: " + mejor.d.toFixed(0) + " mn al " + mejor.br.toFixed(0) + "°" + (t == null ? "" : ", " + fT(t)) + ", " + clase(c) + ". " + viaje(mejor.d) + ".");
     } else add("div", "Hoy no hay cortes marcados a menos de 120 mn.");
-    add("div", azul ? "Agua azul más cercana: " + azul.d.toFixed(0) + " mn al " + azul.br.toFixed(0) + "°." : "No se ve agua azul en el área (puede haber nubes).");
-    if (tAqui != null) add("div", "Temperatura frente a " + (pos ? "ti" : nombre) + ": " + tAqui.toFixed(1) + " °F.");
+    add("div", azul ? "Agua azul más cercana: " + azul.d.toFixed(0) + " mn al " + azul.br.toFixed(0) + "°. " + viaje(azul.d) + "." : "No se ve agua azul en el área (puede haber nubes).");
+    if (tAqui != null) add("div", "Temperatura frente a " + (pos ? "ti" : nombre) + ": " + fT(tAqui) + ".");
     const off = L.latLng(o.lat - 0.15, o.lng);   // un poco mar adentro
     const w = vec(D.viento, off.lat, off.lng), ol = valor(D.olas, off.lat, off.lng), per = valor(D.olas_per, off.lat, off.lng);
-    if (w || ol != null) add("div", "Mediodía: " + (w ? "viento " + w.vel.toFixed(0) + " nudos del " + rumboTxt(w.hacia + 180) : "") +
-      (w && ol != null ? " · " : "") + (ol != null ? "olas " + ol.toFixed(1) + " ft" + (per != null ? " cada " + per.toFixed(0) + " s" : "") : "") + ".");
+    if (w || ol != null) add("div", "Mediodía: " + (w ? "viento " + fV(w.vel) + " del " + rumboTxt(w.hacia + 180) : "") +
+      (w && ol != null ? " · " : "") + (ol != null ? "olas " + fOla(ol) + (per != null ? " cada " + per.toFixed(0) + " s" : "") : "") + ".");
     add("div", "Temperatura del " + fechaCorta(C.fechas && C.fechas.sst) + " · clorofila del " + fechaCorta(C.fechas && C.fechas.chl) + " (NOAA publica con 1 a 3 días de atraso)" + (C.fechas && C.fechas.viento ? " · viento y olas: pronóstico para hoy" : "") + ".").className = "f";
   }
   reporteDesde();
   $("b_mas").addEventListener("click", reporteDesde); $("b_chip").addEventListener("click", reporteDesde);
   pintarWps(); actualizar();
+
+  // ----- combinaciones rapidas -----
+  const COMBOS0 = [
+    {n: "Marlín", d: "temperatura, cortes y clorofila", base: "sst", enc: "chl", op: 35, sobre: {cortes: true, prof: true}, fl: {corr: true, viento: false}},
+    {n: "Dorado", d: "clorofila y corrientes", base: "chl", enc: "sst", op: 40, sobre: {cortes: true, prof: false}, fl: {corr: true, viento: false}},
+    {n: "Atún", d: "temperatura sobre el fondo", base: "sst", enc: "fondo", op: 35, sobre: {cortes: true, prof: true}, fl: {corr: true, viento: false}},
+    {n: "Clima", d: "olas y viento", base: "olas", enc: null, op: 50, sobre: {cortes: false, prof: false}, fl: {viento: true, corr: false}}];
+  let misCombos = leer("combos", []), comboAct = leer("combo", null);
+  const aplicar = cb => { ponerBase(cb.base); encK = cb.enc; opac = cb.op; $("r_op").value = opac; guardar("encima", encK); guardar("opac", opac);
+    if (encK === "fondo") cargarProf(); ponerEnc();
+    for (const [k, on] of Object.entries(cb.sobre || {})) if (TG[k]) TG[k](on);
+    for (const [k, on] of Object.entries(cb.fl || {})) if (TF[k]) TF[k](on);
+    comboAct = cb.n; guardar("combo", comboAct); pintaCombos(); };
+  function pintaCombos() { const s = $("seg_combo"); s.innerHTML = "";
+    COMBOS0.concat(misCombos).forEach(cb => { const mia = !COMBOS0.includes(cb), b = document.createElement("button");
+      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = cb.n; b.lastChild.textContent = mia ? "mía" : cb.d;
+      if (mia) b.classList.add("mia"); b.classList.toggle("on", comboAct === cb.n); b.setAttribute("aria-pressed", comboAct === cb.n);
+      b.addEventListener("click", () => { aplicar(cb); cerrar(); }); s.appendChild(b); });
+    $("b_combo_b").hidden = !misCombos.some(c => c.n === comboAct);
+    if (!$("b_combo_b").hidden) $("b_combo_b").textContent = "Borrar «" + comboAct + "»"; }
+  $("b_combo_g").addEventListener("click", () => {
+    const n = $("combo_nom").value.trim() || "Mía " + (misCombos.length + 1);
+    const cb = {n, base: actual, enc: encK, op: opac, sobre: {}, fl: {}};
+    for (const k of Object.keys(TG)) cb.sobre[k] = !!estado[k] || (estado[k] == null && sobre[k][2]);
+    for (const k of Object.keys(TF)) cb.fl[k] = !!estF[k];
+    misCombos = misCombos.filter(c => c.n !== n).concat(cb); guardar("combos", misCombos); comboAct = n; guardar("combo", n); $("combo_nom").value = ""; pintaCombos(); });
+  $("b_combo_b").addEventListener("click", () => { misCombos = misCombos.filter(c => c.n !== comboAct); comboAct = null; guardar("combos", misCombos); guardar("combo", null); pintaCombos(); });
+  // si el usuario cambia algo a mano, ya no es la combinacion
+  ["seg_base", "seg_enc", "tgs", "tgs_flechas"].forEach(id => $(id).addEventListener("click", e => { if (e.isTrusted && e.target.closest("button,input") && comboAct) { comboAct = null; guardar("combo", null); pintaCombos(); } }));
+  pintaCombos();
+
+  // ----- ajustes -----
+  const segU = (id, clave, ops) => { const s = $(id); s.innerHTML = "";
+    ops.forEach(([v, n]) => { const b = document.createElement("button"); b.textContent = n; b.classList.toggle("on", AJ[clave] === v); b.setAttribute("aria-pressed", AJ[clave] === v);
+      b.addEventListener("click", () => { AJ[clave] = v; guardaAJ(); pintaAjustes(); refrescarUnidades(); }); s.appendChild(b); }); };
+  const velMostrar = () => AJ.v === "kmh" ? Math.round(AJ.vel * 1.852) : Math.round(AJ.vel);
+  function pintaAjustes() {
+    segU("u_t", "t", [["F", "°F"], ["C", "°C"]]);
+    segU("u_p", "p", [["ft", "Pies"], ["bz", "Brazas"], ["m", "Metros"]]);
+    segU("u_v", "v", [["kn", "Nudos"], ["kmh", "km/h"]]);
+    $("aj_vel").value = velMostrar(); $("aj_velu").textContent = AJ.v === "kmh" ? "km/h" : "nudos";
+    $("aj_gph").value = AJ.gph || "";
+    const nv = $("aj_niv"); nv.innerHTML = "";
+    NIVELES.forEach(ft => { const b = document.createElement("button"), on = AJ.niv.includes(ft); b.textContent = fPc(ft * 0.3048); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+      b.addEventListener("click", () => { AJ.niv = on ? AJ.niv.filter(x => x !== ft) : AJ.niv.concat(ft); guardaAJ(); pintaAjustes(); if (FCPROF) armarProf(FCPROF); else cargarProf(); }); nv.appendChild(b); });
+    $("aj_etqp").checked = AJ.etqProf; $("aj_etqpto").checked = AJ.etqPto; $("aj_sol").checked = document.body.classList.contains("sol"); $("aj_wake").checked = AJ.wake;
+  }
+  function refrescarUnidades() { pintaLey(); if (FCPROF) armarProf(FCPROF); refrescarLect(); reporteDesde(); actualizar(); }
+  $("aj_vel").addEventListener("change", e => { let v = parseFloat(e.target.value); if (!(v > 0)) v = 22; AJ.vel = AJ.v === "kmh" ? v / 1.852 : v; guardaAJ(); refrescarLect(); reporteDesde(); });
+  $("aj_gph").addEventListener("change", e => { const v = parseFloat(e.target.value); AJ.gph = v > 0 ? v : 0; guardaAJ(); refrescarLect(); reporteDesde(); });
+  $("aj_etqp").addEventListener("change", e => { AJ.etqProf = e.target.checked; guardaAJ(); etiquetas(); });
+  $("aj_etqpto").addEventListener("change", e => { AJ.etqPto = e.target.checked; guardaAJ(); etiquetas(); });
+  $("aj_sol").addEventListener("change", e => ponerSol(e.target.checked));
+  $("aj_wake").addEventListener("change", e => { AJ.wake = e.target.checked; guardaAJ(); mantenerPantalla(AJ.wake || watchId != null); });
+  if (AJ.wake) mantenerPantalla(true);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (AJ.wake || watchId != null)) mantenerPantalla(true); });
+  let armado = false;
+  $("b_reset").addEventListener("click", () => {
+    if (!armado) { armado = true; $("b_reset").textContent = "Toca otra vez para confirmar"; setTimeout(() => { armado = false; $("b_reset").textContent = "Restablecer ajustes"; }, 4000); return; }
+    ["ajustes", "base", "encima", "opac", "sobre", "flechas", "puerto", "sol", "combos", "combo", "vista"].forEach(k => { try { localStorage.removeItem("pelagia_" + k); } catch (e) {} });
+    location.reload(); });
+  // estado sin senal
+  async function estadoOff() {
+    const el = $("aj_off"), f = C.fechas || {}; el.innerHTML = "";
+    const add = (tag, tx) => { const e = document.createElement(tag); e.textContent = tx; el.appendChild(e); return e; };
+    add("b", "Reporte con temperatura del " + fechaCorta(f.sst) + " y clorofila del " + fechaCorta(f.chl));
+    let tx = "";
+    if (/claude\.ai|claudeusercontent/.test(location.hostname)) tx = "Este link no se guarda en el teléfono. Para usar Pelagia sin señal, ábrela desde fjsaca-droid.github.io/pelagia y agrégala a la pantalla de inicio.";
+    else if (!("caches" in window)) tx = "Este navegador no permite guardar el reporte.";
+    else { let ok = false; try { for (const k of await caches.keys()) { if (await (await caches.open(k)).match(new URL("datos.json", location.href).href, {ignoreSearch: true})) ok = true; } } catch (e) {}
+      tx = ok ? "✓ Guardado en el teléfono: funciona sin señal en el mar." : "Todavía no está guardado. Ábrela una vez con señal y espera a que cargue el mapa."; }
+    add("div", tx);
+    add("div", navigator.onLine ? "Conexión: con señal." : "Conexión: sin señal (usando lo guardado).").className = "f";
+  }
+  $("b_actualizar").addEventListener("click", () => { const m = $("msg_act"); m.textContent = "Bajando…";
+    Promise.all(["capas.json", "datos.json", "index.html"].map(u => fetch(u + "?r=" + Date.now(), {cache: "no-store"}).then(r => { if (!r.ok) throw 0; })))
+      .then(() => { m.textContent = "Listo"; location.reload(); }).catch(() => { m.textContent = "Sin señal: se queda el reporte guardado."; }); });
+  window.addEventListener("online", estadoOff); window.addEventListener("offline", estadoOff);
+  const abreAj = () => { pintaAjustes(); estadoOff(); };
+  document.querySelector(".infobtn").addEventListener("click", abreAj); $("b_aj2").addEventListener("click", abreAj);
+  pintaP(); pintaAjustes(); estadoOff(); actualizar();
 }).catch(err => { $("mapa").textContent = "No se pudo cargar el mapa: " + err; });
 
 // --- instalar como app y uso sin señal (solo en el sitio propio; claude.ai no lo permite) ---
@@ -1323,7 +1483,7 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 .leaflet-tooltip.zona{color:#FFB347;font-weight:600}
 .leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
-.infobtn{width:44px;height:44px;margin:0 0 6px 10px!important;border-radius:50%;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font:italic 700 18px Georgia,serif;cursor:pointer}
+.infobtn{width:44px;height:44px;margin:0 0 6px 10px!important;border-radius:50%;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}.infobtn svg{width:22px;height:22px}
 body.sol .infobtn{background:#fff;color:#000;border-color:#000}
 .escala-mn{text-align:center;border:2px solid #000;border-top:0;background:rgba(255,255,255,.85);color:#000;font-size:12px;font-weight:600;padding:0 4px;height:18px;line-height:16px;margin:0 10px 6px 0!important;box-sizing:border-box;white-space:nowrap}
 .prof{color:#0b1b14;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff;transform:translate(-50%,-50%)}
