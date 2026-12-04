@@ -132,10 +132,12 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div id="velo"></div>
 <section class="hoja" id="h_capas" aria-label="Capas" role="dialog">
 <div class="asa"><h2>Capas</h2><button data-cierra aria-label="Cerrar">×</button></div>
-<p class="nota" style="margin:0">Combinaciones rápidas: un toque pone varias capas a la vez.</p>
+<h3 style="margin-top:4px">Mis combinaciones</h3>
+<p class="nota" style="margin:0" id="combo_vacio">Arma las capas como te gusten (fondo, encima, flechas y más capas) y guárdalas aquí. Después las pones de un toque.</p>
 <div class="seg" id="seg_combo"></div>
-<div class="fila" style="margin-top:-4px"><input id="combo_nom" class="txt" type="text" maxlength="24" placeholder="Nombre (ej. Mi marlín)" aria-label="Nombre de la combinación">
-<button class="btn" id="b_combo_g">Guardar la actual</button><button class="btn" id="b_combo_b" hidden>Borrar</button></div>
+<div class="fila" style="margin-top:-4px"><input id="combo_nom" class="txt" type="text" maxlength="24" placeholder="Nombre (ej. Marlín)" aria-label="Nombre de la combinación">
+<button class="btn prim" id="b_combo_g">Guardar como nueva</button></div>
+<div class="fila" id="combo_acc" hidden><button class="btn" id="b_combo_a" style="flex:1">Actualizar</button><button class="btn" id="b_combo_b">Borrar</button></div>
 <h3>Fondo del mapa</h3>
 <div class="seg" id="seg_base"></div>
 <h3>Encima</h3>
@@ -636,11 +638,6 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   pintarWps(); actualizar();
 
   // ----- combinaciones rapidas -----
-  const COMBOS0 = [
-    {n: "Marlín", d: "temperatura, cortes y clorofila", base: "sst", enc: "chl", op: 35, sobre: {cortes: true, prof: true}, fl: {corr: true, viento: false}},
-    {n: "Dorado", d: "clorofila y corrientes", base: "chl", enc: "sst", op: 40, sobre: {cortes: true, prof: false}, fl: {corr: true, viento: false}},
-    {n: "Atún", d: "temperatura sobre el fondo", base: "sst", enc: "fondo", op: 35, sobre: {cortes: true, prof: true}, fl: {corr: true, viento: false}},
-    {n: "Clima", d: "olas y viento", base: "olas", enc: null, op: 50, sobre: {cortes: false, prof: false}, fl: {viento: true, corr: false}}];
   let misCombos = leer("combos", []), comboAct = leer("combo", null);
   const aplicar = cb => { ponerBase(cb.base); encK = cb.enc; opac = cb.op; $("r_op").value = opac; guardar("encima", encK); guardar("opac", opac);
     if (encK === "fondo") cargarProf(); ponerEnc();
@@ -648,21 +645,27 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     for (const [k, on] of Object.entries(cb.fl || {})) if (TF[k]) TF[k](on);
     comboAct = cb.n; guardar("combo", comboAct); pintaCombos(); };
   function pintaCombos() { const s = $("seg_combo"); s.innerHTML = "";
-    COMBOS0.concat(misCombos).forEach(cb => { const mia = !COMBOS0.includes(cb), b = document.createElement("button");
-      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = cb.n; b.lastChild.textContent = mia ? "mía" : cb.d;
-      if (mia) b.classList.add("mia"); b.classList.toggle("on", comboAct === cb.n); b.setAttribute("aria-pressed", comboAct === cb.n);
+    misCombos.forEach(cb => { const b = document.createElement("button");
+      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = cb.n; b.lastChild.textContent = resumen(cb);
+      b.classList.toggle("on", comboAct === cb.n); b.setAttribute("aria-pressed", comboAct === cb.n);
       b.addEventListener("click", () => { aplicar(cb); cerrar(); }); s.appendChild(b); });
-    $("b_combo_b").hidden = !misCombos.some(c => c.n === comboAct);
-    if (!$("b_combo_b").hidden) $("b_combo_b").textContent = "Borrar «" + comboAct + "»"; }
-  $("b_combo_g").addEventListener("click", () => {
-    const n = $("combo_nom").value.trim() || "Mía " + (misCombos.length + 1);
-    const cb = {n, base: actual, enc: encK, op: opac, sobre: {}, fl: {}};
-    for (const k of Object.keys(TG)) cb.sobre[k] = !!estado[k] || (estado[k] == null && sobre[k][2]);
+    s.hidden = !misCombos.length; $("combo_vacio").hidden = !!misCombos.length;
+    const act = misCombos.some(c => c.n === comboAct); $("combo_acc").hidden = !act;
+    if (act) { $("b_combo_a").textContent = "Actualizar «" + comboAct + "»"; $("b_combo_b").textContent = "Borrar"; } }
+  const resumen = cb => { const n = k => (NOMBRES[k] || [k])[0].toLowerCase(), fl = Object.entries(cb.fl || {}).filter(([, on]) => on).map(([k]) => k === "corr" ? "corrientes" : "viento");
+    return [n(cb.base), cb.enc ? "+ " + n(cb.enc) : "", fl.length ? "+ " + fl.join(", ") : ""].filter(Boolean).join(" "); };
+  const foto = n => { const cb = {n, base: actual, enc: encK && encK !== actual ? encK : null, op: opac, sobre: {}, fl: {}};
+    for (const k of Object.keys(TG)) cb.sobre[k] = estado[k] == null ? !!sobre[k][2] : !!estado[k];
     for (const k of Object.keys(TF)) cb.fl[k] = !!estF[k];
+    return cb; };
+  $("b_combo_g").addEventListener("click", () => {
+    const n = $("combo_nom").value.trim() || "Combinación " + (misCombos.length + 1);
+    const cb = foto(n);
     misCombos = misCombos.filter(c => c.n !== n).concat(cb); guardar("combos", misCombos); comboAct = n; guardar("combo", n); $("combo_nom").value = ""; pintaCombos(); });
+  $("b_combo_a").addEventListener("click", () => { misCombos = misCombos.map(c => c.n === comboAct ? foto(c.n) : c); guardar("combos", misCombos); pintaCombos();
+    $("b_combo_a").textContent = "Actualizada ✓"; });
   $("b_combo_b").addEventListener("click", () => { misCombos = misCombos.filter(c => c.n !== comboAct); comboAct = null; guardar("combos", misCombos); guardar("combo", null); pintaCombos(); });
   // si el usuario cambia algo a mano, ya no es la combinacion
-  ["seg_base", "seg_enc", "tgs", "tgs_flechas"].forEach(id => $(id).addEventListener("click", e => { if (e.isTrusted && e.target.closest("button,input") && comboAct) { comboAct = null; guardar("combo", null); pintaCombos(); } }));
   pintaCombos();
 
   // ----- ajustes -----
