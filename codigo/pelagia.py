@@ -70,7 +70,8 @@ CHL = [dict(server="https://coastwatch.noaa.gov/erddap", ds=d, var="chlor_a", di
 def url_erddap(src, lat_desc):
     la = f"({LAT_MAX}):{src['stride']}:({LAT_MIN})" if lat_desc else f"({LAT_MIN}):{src['stride']}:({LAT_MAX})"
     lo = f"({LON_MIN}):{src['stride']}:({LON_MAX})"
-    t = "[(last)]" if src["dias"] == 1 else f"[last-{src['dias'] - 1}:1:last]"
+    atras = src.get("atras", 0)
+    t = (f"[last-{atras}]" if atras else "[(last)]") if src["dias"] == 1 else f"[last-{src['dias'] - 1}:1:last]"
     alt = "[0]" if src["dims"] == 4 else ""
     return f"{src['server']}/griddap/{src['ds']}.csv?{src['var']}{t}{alt}[{la}][{lo}]"
 
@@ -1330,9 +1331,14 @@ def main():
             la, lo, sst, f_sst = bajar(SST)
             fuente_sst = "pase de la tarde (NOAA ACSPO)"
         except Exception as e:
-            print("  aviso: servidor principal de NOAA sin respuesta, uso el respaldo (MUR):", e)
-            la, lo, sst, f_sst = bajar(SST_RESPALDO)
-            fuente_sst = "promedio sin nubes (MUR, respaldo)"
+            try:   # a veces el pase mas reciente aun no tiene datos: probar el del dia anterior
+                print("  aviso: sin el pase de la tarde mas reciente, pruebo el anterior:", e)
+                la, lo, sst, f_sst = bajar(dict(SST, atras=1))
+                fuente_sst = "pase de la tarde (NOAA ACSPO)"
+            except Exception as e2:
+                print("  aviso: servidor principal de NOAA sin respuesta, uso el respaldo (MUR):", e2)
+                la, lo, sst, f_sst = bajar(SST_RESPALDO)
+                fuente_sst = "promedio sin nubes (MUR, respaldo)"
         try:
             sst_nubes = bajar(SST_SIN_NUBES)
         except Exception as e:
