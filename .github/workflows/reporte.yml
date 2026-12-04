@@ -2,6 +2,8 @@ name: Reporte diario Pelagia
 on:
   schedule:
     - cron: "37 10 * * *"   # 4:37 am hora de El Salvador
+    - cron: "37 15 * * *"   # 9:37 am: por si NOAA no respondio temprano
+    - cron: "37 21 * * *"   # 3:37 pm
   workflow_dispatch: {}      # tambien se puede correr a mano desde la pestana Actions
 permissions:
   contents: write
@@ -15,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install numpy matplotlib
+      - run: pip install numpy matplotlib h5py
       - name: Generar reporte (datos de NOAA)
         run: python codigo/pelagia.py --salida .
       - name: Guardar y publicar

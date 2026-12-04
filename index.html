@@ -40,10 +40,25 @@ body.sol .solbtn{background:#000;color:#fff}
 body.sol #leyenda{background:#fff;border:1px solid #888}
 #leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
 #leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
+#marco_lbl{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(88px + var(--st));background:rgba(7,19,31,.92);color:var(--ink);border:1px solid var(--acc);border-radius:10px;padding:5px 10px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
+#marco_lbl.pron{border-style:dashed;border-color:#FFB347}
+body.sol #marco_lbl{background:#fff;color:#000}
+#tiempo{display:flex;align-items:stretch;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+#tiempo[hidden]{display:none}
+#t_play{width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--acc);font-size:18px;cursor:pointer;flex:none}
+#t_dias{flex:1;display:flex;gap:3px;min-width:0}
+#t_dias button{flex:1;min-width:0;min-height:44px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:700;line-height:1.05;padding:2px 0;cursor:pointer;font-variant-numeric:tabular-nums}
+#t_dias button small{display:block;font-size:10px;font-weight:500;color:var(--mute)}
+#t_dias button.pron{border-style:dashed;border-color:#5a4a2a}
+#t_dias button.hoy small{color:var(--acc)}
+#t_dias button.on{background:var(--acc);color:#07131F;border-color:var(--acc)}
+#t_dias button.on small{color:#07131F}
+body.sol #t_dias button.on{background:#000;color:#fff}
 </style>
 <div id="mapa" role="application" aria-label="Mapa de temperatura del mar"></div>
 <button class="chip" id="b_chip" aria-label="Pelagia — abrir reporte"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt=""><small id="chip_f">2026-12-03</small></button>
 <button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
+<div id="marco_lbl" aria-live="polite" hidden></div>
 <div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span></span></div></div>
 
 <style>
@@ -68,6 +83,7 @@ body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
 #barra svg{width:24px;height:24px}
 </style>
 <div id="abajo">
+<div id="tiempo" hidden><button id="t_play" aria-label="Correr los días">▶</button><div id="t_dias" role="group" aria-label="Día"></div></div>
 <div id="lect" aria-live="polite"><span id="lect_t"></span><button class="wpb" id="lect_wp">+ WP</button><button id="lect_x" aria-label="Cerrar lectura">×</button></div>
 <div id="inst" aria-live="polite">
 <div><small id="i_sogn">Nudos</small><b id="i_sog">--</b></div>
@@ -154,16 +170,16 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div id="aviso"></div>
 <div class="chips" id="fav_rap" style="margin:6px 0"></div>
 <div id="desde" class="desde"></div>
-<details><summary class="nota" style="min-height:44px;display:flex;align-items:center">Reporte técnico completo</summary><pre>PELAGIA - Reporte del 2026-12-03 (NOAA CoastWatch, promedio sin nubes (MUR, respaldo))
+<details><summary class="nota" style="min-height:44px;display:flex;align-items:center">Reporte técnico completo</summary><pre>PELAGIA - Reporte del 2026-12-03 (NOAA CoastWatch, pase de la tarde (NOAA ACSPO))
 
-Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°15&#x27;N 89°36&#x27;W
-  76 millas náuticas al S de La Libertad
-  Temperatura en el corte: 86.4 °F / 30.2 °C  (cambio de 0.03 °C por km)
-  Clorofila: 0.11 mg/m³ - agua azul limpia
+Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 13°33&#x27;N 90°40&#x27;W
+  79 millas náuticas al O de La Libertad
+  Temperatura en el corte: 88.8 °F / 31.6 °C  (cambio de 0.07 °C por km)
+  Clorofila: 0.24 mg/m³ - agua verde-azul
 
-Rango de temperatura en la zona: 83.5 a 87.5 °F (28.6 a 30.9 °C)
+Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 </pre></details>
-<p class="nota">Actualizado 2026-12-04 18:31 UTC</p>
+<p class="nota">Actualizado 2026-12-04 23:29 UTC</p>
 <h3>Navegación</h3>
 <div class="fila"><button class="btn" id="b_gps">Activar GPS</button><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
 <h3>Waypoints</h3>
@@ -172,8 +188,8 @@ Rango de temperatura en la zona: 83.5 a 87.5 °F (28.6 a 30.9 °C)
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
 <button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
 <h3>Imágenes para compartir</h3>
-<div class="imgs"><img src="temperatura_sv.png?v=20261204183155" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261204183155" alt="Cortes" loading="lazy">
-<img src="clorofila.png?v=20261204183155" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261204183155" alt="Temperatura regional" loading="lazy"></div>
+<div class="imgs"><img src="temperatura_sv.png?v=20261204232945" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261204232945" alt="Cortes" loading="lazy">
+<img src="clorofila.png?v=20261204232945" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261204232945" alt="Temperatura regional" loading="lazy"></div>
 
 </section>
 <section class="hoja" id="h_aj" aria-label="Ajustes" role="dialog">
@@ -198,6 +214,7 @@ Rango de temperatura en la zona: 83.5 a 87.5 °F (28.6 a 30.9 °C)
 <label class="tg" for="aj_etqp"><span>Números en las líneas</span><input id="aj_etqp" type="checkbox"></label>
 <label class="tg" for="aj_etqpto"><span>Nombres de los puertos</span><input id="aj_etqpto" type="checkbox"></label>
 <h3>Pantalla</h3>
+<label class="tg" for="aj_tiempo"><span>Línea de tiempo (días) abajo del mapa</span><input id="aj_tiempo" type="checkbox"></label>
 <label class="tg" for="aj_sol"><span>Modo Sol (alto contraste)</span><input id="aj_sol" type="checkbox"></label>
 <label class="tg" for="aj_wake"><span>Mantener la pantalla encendida</span><input id="aj_wake" type="checkbox"></label>
 <p class="nota">Con el GPS activo la pantalla ya se queda encendida; esto la deja encendida siempre que Pelagia esté abierta.</p>
@@ -208,15 +225,15 @@ Rango de temperatura en la zona: 83.5 a 87.5 °F (28.6 a 30.9 °C)
 <div class="acerca"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt="Pelagia"></div>
 <p>Cartas satelitales de pesca del Pacífico de Centroamérica: temperatura, clorofila, nubes, profundidades, viento, olas y corrientes. Se actualiza cada mañana.</p>
 <h4 style="margin:12px 0 4px">Fuentes de datos</h4>
-<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML.
+<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Relleno bajo nubes (rayado): NOAA Geo-polar Blended.
 Marcas náuticas: © colaboradores de OpenStreetMap / OpenSeaMap (ODbL). Ayuda para pescar: no usar como equipo de navegación.</p>
-<p class="nota">Actualizado 2026-12-04 18:31 UTC</p>
+<p class="nota">Actualizado 2026-12-04 23:29 UTC</p>
 </section>
 </div>
 <script src="lib/leaflet.js"></script>
 <script>
 {
-const VER = "20261204183155";
+const VER = "20261204232945";
 let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -248,7 +265,7 @@ function valor(gr, lat, lon) {
 
 // --- ajustes (unidades, lancha, profundidades, pantalla) ---
 const NIVELES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000];
-const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"]};
+const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"], tiempo: true};
 let AJ = Object.assign({}, AJ0, leer("ajustes", {}));
 const guardaAJ = () => guardar("ajustes", AJ);
 const fT = (f, d) => { if (f == null) return "sin dato"; if (d == null) d = 1;
@@ -407,7 +424,13 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
         etiqProf.addLayer(L.marker([c[k][1], c[k][0]], {interactive: false, icon: L.divIcon({className: "prof", iconSize: null, html: fPc(f.properties.m)})})); });
     etiquetas();
   }
-  sobre.cortes = ["Cortes de temperatura", L.geoJSON(C.cortes, {style: {color: "#fff", weight: 2}, interactive: false}), true];
+  const fuerzaTxt = (f, color) => f == null ? "" : color ? " (cambio fuerte de color)" : ": " + (AJ.t === "C" ? (f / 1.8).toFixed(2) + " °C" : f.toFixed(2) + " °F") + " por milla";
+  const estiloCorte = f => ({color: "#fff", weight: [2, 1.5, 2.5, 4][(f.properties && f.properties.c) || 2], opacity: 0.95});
+  const capaCortes = L.geoJSON(C.cortes, {style: estiloCorte, onEachFeature: (f, l) => l.bindTooltip(() => "Corte de temperatura" + fuerzaTxt(f.properties.f), {sticky: true})});
+  sobre.cortes = ["Cortes de temperatura", capaCortes, true];
+  const capaCortesColor = L.geoJSON(C.cortes_color || null, {style: f => ({color: "#7CFFB2", weight: [2, 1.5, 2.2, 3.2][(f.properties && f.properties.c) || 2], dashArray: "7 5", opacity: 0.95}),
+    onEachFeature: (f, l) => l.bindTooltip("Corte de color del agua (verde a azul)", {sticky: true})});
+  sobre.cortes_color = ["Cortes de color del agua", capaCortesColor, false];
   sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fillOpacity: 0.12, interactive: false})
       .bindTooltip(esc(z.nombre), {permanent: true, direction: "center", className: "zona"}))), true];
   sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
@@ -423,11 +446,15 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       lin.push([[lat, lon], [la2, lo2]]);
       for (const s of [0.5, -0.5]) { const b = ang + Math.PI + s; lin.push([[la2, lo2], [la2 + h * Math.sin(b), lo2 + h * Math.cos(b) / c]]); }
     } return lin; };
-  const FL = {};
-  if (D.viento) FL.viento = ["Viento (mediodía)", L.layerGroup([L.polyline(flechas(D.viento, 0.32, 25, 1), {color: "#000", weight: 4, opacity: 0.5, interactive: false}),
-    L.polyline(flechas(D.viento, 0.32, 25, 1), {color: "#fff", weight: 2, interactive: false})])];
-  if (D.corr) FL.corr = ["Corrientes", L.layerGroup([L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#000", weight: 3.5, opacity: 0.5, interactive: false}),
-    L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#FFD23F", weight: 1.8, interactive: false})])];
+  const FL = {}, LINF = {};
+  LINF.viento = [L.polyline(D.viento ? flechas(D.viento, 0.32, 25, 1) : [], {color: "#000", weight: 4, opacity: 0.5, interactive: false}),
+    L.polyline(D.viento ? flechas(D.viento, 0.32, 25, 1) : [], {color: "#fff", weight: 2, interactive: false})];
+  if (D.viento) FL.viento = ["Viento (mediodía)", L.layerGroup(LINF.viento)];
+  LINF.corr = [L.polyline(D.corr ? flechas(D.corr, 0.2, 2, 1) : [], {color: "#000", weight: 3.5, opacity: 0.5, interactive: false}),
+    L.polyline(D.corr ? flechas(D.corr, 0.2, 2, 1) : [], {color: "#FFD23F", weight: 1.8, interactive: false})];
+  if (D.corr) FL.corr = ["Corrientes", L.layerGroup(LINF.corr)];
+  const pintaFlechas = X => { if (X.viento) LINF.viento.forEach(l => l.setLatLngs(flechas(X.viento, 0.32, 25, 1))); else LINF.viento.forEach(l => l.setLatLngs([]));
+    if (X.corr) LINF.corr.forEach(l => l.setLatLngs(flechas(X.corr, 0.2, 2, 1))); else LINF.corr.forEach(l => l.setLatLngs([])); };
   const estF = leer("flechas", {}), TF = {};
   if (!Object.keys(FL).length) $("tgs_flechas").innerHTML = '<p class="nota">Viento y corrientes todavía no están disponibles en este reporte.</p>';
   for (const [k, [nom, capa]] of Object.entries(FL)) {
@@ -614,7 +641,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     let mejor = null;
     (C.cortes.features || []).forEach(f => f.geometry.coordinates.forEach(([x, y]) => {
       const [d, br] = distRumbo(o, L.latLng(y, x)); if (!mejor || d < mejor.d) mejor = {d, br, lat: y, lon: x}; }));
-    let azul = null; const g = D.chl;
+    let azul = null; const g = D.chl || {nlat: 0, nlon: 0};
     for (let i = 0; i < g.nlat; i++) for (let j = 0; j < g.nlon; j++) { const v = g.v[i * g.nlon + j]; if (v == null || v >= 0.15) continue;
       const ll = L.latLng(g.lat0 + i * g.dlat, g.lon0 + j * g.dlon), [d, br] = distRumbo(o, ll); if (!azul || d < azul.d) azul = {d, br}; }
     const tAqui = valor(D.sst, o.lat, o.lng);
@@ -625,7 +652,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       const t = valor(D.sst, mejor.lat, mejor.lon), c = valor(D.chl, mejor.lat, mejor.lon);
       add("div", "Corte más cercano: " + mejor.d.toFixed(0) + " mn al " + mejor.br.toFixed(0) + "°" + (t == null ? "" : ", " + fT(t)) + ", " + clase(c) + ". " + viaje(mejor.d) + ".");
     } else add("div", "Hoy no hay cortes marcados a menos de 120 mn.");
-    add("div", azul ? "Agua azul más cercana: " + azul.d.toFixed(0) + " mn al " + azul.br.toFixed(0) + "°. " + viaje(azul.d) + "." : "No se ve agua azul en el área (puede haber nubes).");
+    if (D.chl) add("div", azul ? "Agua azul más cercana: " + azul.d.toFixed(0) + " mn al " + azul.br.toFixed(0) + "°. " + viaje(azul.d) + "." : "No se ve agua azul en el área (puede haber nubes).");
     if (tAqui != null) add("div", "Temperatura frente a " + (pos ? "ti" : nombre) + ": " + fT(tAqui) + ".");
     const off = L.latLng(o.lat - 0.15, o.lng);   // un poco mar adentro
     const w = vec(D.viento, off.lat, off.lng), ol = valor(D.olas, off.lat, off.lng), per = valor(D.olas_per, off.lat, off.lng);
@@ -636,6 +663,61 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   reporteDesde();
   $("b_mas").addEventListener("click", reporteDesde); $("b_chip").addEventListener("click", reporteDesde);
   pintarWps(); actualizar();
+
+  // ----- linea de tiempo: dias atras, hoy y pronostico -----
+  const MARCOS = (C.marcos || []).slice();
+  const VACIO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  const CLAVES = ["sst", "chl", "olas", "olas_dir", "olas_per", "viento", "corr"];
+  const D0 = {}; CLAVES.forEach(k => D0[k] = D[k]); const CORTES0 = C.cortes, CCOLOR0 = C.cortes_color;
+  const ORIG = {}; ["sst", "chl", "olas"].forEach(k => { const im = C.imagenes[k]; if (im) ORIG[k] = {url: im.archivo + "?v=" + VER, lim: im.limites}; });
+  const capasDe = k => [base[k], ...(encima[k] || [])].filter(Boolean);
+  const cacheM = {};
+  const cargaM = m => cacheM[m.datos] || (cacheM[m.datos] = fetch(m.datos + "?v=" + VER).then(r => r.json()).catch(() => ({})));
+  let marcoAct = null, playT = null;
+  const diaSem = f => ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][new Date(f + "T12:00:00").getDay()];
+  const NOMB = {sst: "temperatura", chl: "clorofila", olas: "olas", nubes: "sin nubes", fondo: "fondo"};
+  async function ponerMarco(i) {
+    marcoAct = i; const m = i == null ? null : TL[i];
+    const lbl = $("marco_lbl");
+    if (!m || m.hoy) {
+      ["sst", "chl", "olas"].forEach(k => { if (ORIG[k]) capasDe(k).forEach(c => { c.setUrl(ORIG[k].url); c.setBounds(L.latLngBounds(ORIG[k].lim)); }); });
+      CLAVES.forEach(k => D[k] = D0[k]); capaCortes.clearLayers().addData(CORTES0); capaCortesColor.clearLayers(); if (CCOLOR0) capaCortesColor.addData(CCOLOR0);
+      lbl.hidden = true;
+    } else {
+      const X = await cargaM(m); if (marcoAct !== i) return;
+      ["sst", "chl", "olas"].forEach(k => { const im = m.img[k]; capasDe(k).forEach(c => { if (im) { c.setUrl(im.archivo + "?v=" + VER); c.setBounds(L.latLngBounds(im.limites)); } else c.setUrl(VACIO); }); });
+      CLAVES.forEach(k => D[k] = X[k] || null);
+      capaCortes.clearLayers(); if (X.cortes) capaCortes.addData(X.cortes);
+      capaCortesColor.clearLayers(); if (X.cortes_color) capaCortesColor.addData(X.cortes_color);
+      const falta = ["sst", "chl", "olas"].includes(actual) && !m.img[actual];
+      lbl.textContent = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + " · " + (m.tipo === "pronostico" ? "pronóstico (modelo)" : "satélite") + (falta ? " · sin " + NOMB[actual] : "");
+      lbl.classList.toggle("pron", m.tipo === "pronostico"); lbl.hidden = false;
+    }
+    pintaFlechas(D); refrescarLect(); reporteDesde();
+    $("t_dias").querySelectorAll("button").forEach((b, j) => { const on = j === (i == null ? iHoy : i); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  }
+  const TL = MARCOS.filter(m => m.k < 0).concat([{hoy: true, fecha: C.fechas && C.fechas.sst}], MARCOS.filter(m => m.k > 0));
+  const iHoy = TL.findIndex(m => m.hoy);
+  if (MARCOS.length) {
+    TL.forEach((m, i) => { const b = document.createElement("button");
+      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = m.hoy ? "Hoy" : (+m.fecha.slice(8));
+      b.lastChild.textContent = m.hoy ? (m.fecha ? diaSem(m.fecha) : "") : diaSem(m.fecha);
+      if (m.tipo === "pronostico") b.classList.add("pron"); if (m.hoy) b.classList.add("hoy");
+      b.setAttribute("aria-label", m.hoy ? "Hoy" : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? ", pronóstico" : ", satélite"));
+      b.addEventListener("click", () => { pararPlay(); ponerMarco(m.hoy ? null : i); }); $("t_dias").appendChild(b); });
+    const pararPlay = () => { if (playT) { clearInterval(playT); playT = null; $("t_play").textContent = "▶"; $("t_play").setAttribute("aria-label", "Correr los días"); } };
+    window.__pararPlay = pararPlay;
+    $("t_play").addEventListener("click", () => {
+      if (playT) { pararPlay(); return; }
+      MARCOS.forEach(m => { cargaM(m); Object.values(m.img).forEach(im => { const x = new Image(); x.src = im.archivo + "?v=" + VER; }); });
+      $("t_play").textContent = "❚❚"; $("t_play").setAttribute("aria-label", "Parar");
+      let i = marcoAct == null ? iHoy : marcoAct;
+      const paso = () => { i = (i + 1) % TL.length; ponerMarco(TL[i].hoy ? null : i); };
+      paso(); playT = setInterval(paso, 1400); });
+    $("tiempo").hidden = !AJ.tiempo;
+    ponerMarco(null);
+  }
+  seg.addEventListener("click", () => setTimeout(() => { if (marcoAct != null) ponerMarco(marcoAct); }, 0));
 
   // ----- combinaciones rapidas -----
   let misCombos = leer("combos", []), comboAct = leer("combo", null);
@@ -682,7 +764,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const nv = $("aj_niv"); nv.innerHTML = "";
     NIVELES.forEach(ft => { const b = document.createElement("button"), on = AJ.niv.includes(ft); b.textContent = fPc(ft * 0.3048); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
       b.addEventListener("click", () => { AJ.niv = on ? AJ.niv.filter(x => x !== ft) : AJ.niv.concat(ft); guardaAJ(); pintaAjustes(); if (FCPROF) armarProf(FCPROF); else cargarProf(); }); nv.appendChild(b); });
-    $("aj_etqp").checked = AJ.etqProf; $("aj_etqpto").checked = AJ.etqPto; $("aj_sol").checked = document.body.classList.contains("sol"); $("aj_wake").checked = AJ.wake;
+    $("aj_tiempo").checked = AJ.tiempo !== false; $("aj_etqp").checked = AJ.etqProf; $("aj_etqpto").checked = AJ.etqPto; $("aj_sol").checked = document.body.classList.contains("sol"); $("aj_wake").checked = AJ.wake;
   }
   function refrescarUnidades() { pintaLey(); if (FCPROF) armarProf(FCPROF); refrescarLect(); reporteDesde(); actualizar(); }
   $("aj_vel").addEventListener("change", e => { let v = parseFloat(e.target.value); if (!(v > 0)) v = 22; AJ.vel = AJ.v === "kmh" ? v / 1.852 : v; guardaAJ(); refrescarLect(); reporteDesde(); });
@@ -690,6 +772,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   $("aj_etqp").addEventListener("change", e => { AJ.etqProf = e.target.checked; guardaAJ(); etiquetas(); });
   $("aj_etqpto").addEventListener("change", e => { AJ.etqPto = e.target.checked; guardaAJ(); etiquetas(); });
   $("aj_sol").addEventListener("change", e => ponerSol(e.target.checked));
+  $("aj_tiempo").addEventListener("change", e => { AJ.tiempo = e.target.checked; guardaAJ(); $("tiempo").hidden = !AJ.tiempo || !MARCOS.length;
+    if (!AJ.tiempo) { if (window.__pararPlay) window.__pararPlay(); ponerMarco(null); } });
   $("aj_wake").addEventListener("change", e => { AJ.wake = e.target.checked; guardaAJ(); mantenerPantalla(AJ.wake || watchId != null); });
   if (AJ.wake) mantenerPantalla(true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (AJ.wake || watchId != null)) mantenerPantalla(true); });

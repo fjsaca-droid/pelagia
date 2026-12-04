@@ -1,9 +1,10 @@
 // Pelagia: guarda la app y el ultimo reporte en el telefono para usarla sin senal en el mar.
-const CACHE = "pelagia-v3";
+const CACHE = "pelagia-v4";
 const BASICOS = ["./", "index.html", "lib/leaflet.js", "lib/leaflet.css", "lib/images/layers.png", "lib/images/layers-2x.png",
   "manifest.webmanifest", "icono-192.png", "icono-512.png", "icono-48.png", "favicon-32.png", "logo-blanco.png", "logo-oscuro.png", "costa.json", "prof.json", "capa_fondo.png", "capa_fondo_fino.png",
   "capas.json", "datos.json", "capa_sst.png", "capa_chl.png", "capa_olas.png", "capa_nubes.png",
-  "temperatura_sv.png", "cortes.png", "clorofila.png", "temperatura.png"];
+  "temperatura_sv.png", "cortes.png", "clorofila.png", "temperatura.png",
+  "t/d_m4.json", "t/sst_m4.png", "t/olas_m4.png", "t/chl_m4.png", "t/d_m3.json", "t/sst_m3.png", "t/olas_m3.png", "t/chl_m3.png", "t/d_m2.json", "t/sst_m2.png", "t/olas_m2.png", "t/chl_m2.png", "t/d_m1.json", "t/sst_m1.png", "t/olas_m1.png", "t/chl_m1.png", "t/d_p1.json", "t/sst_p1.png", "t/olas_p1.png", "t/d_p2.json", "t/sst_p2.png", "t/olas_p2.png", "t/d_p3.json", "t/sst_p3.png", "t/olas_p3.png", "t/d_p4.json", "t/sst_p4.png", "t/olas_p4.png", "t/d_p5.json", "t/sst_p5.png", "t/olas_p5.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(BASICOS.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
 });
