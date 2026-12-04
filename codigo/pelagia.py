@@ -786,13 +786,13 @@ button,label.btn{font:inherit}
 <body>
 <div id="app">
 <style>
-.chip{position:absolute;z-index:500;top:calc(10px + var(--st));left:10px;background:rgba(7,19,31,.88);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
+.chip{position:absolute;z-index:500;top:calc(24px + var(--st));left:10px;background:rgba(7,19,31,.88);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
 body.sol .chip{background:#fff}
 .chip img{height:20px;width:auto;display:block;margin:1px 0 3px}.chip .logo-c{display:none}body.sol .chip .logo-o{display:none}body.sol .chip .logo-c{display:block}.chip small{color:var(--mute);font-size:12px;white-space:nowrap}
 .chip{max-width:30vw}
-.solbtn{position:absolute;z-index:500;top:calc(10px + var(--st));right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
+.solbtn{position:absolute;z-index:500;top:calc(24px + var(--st));right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
 body.sol .solbtn{background:#000;color:#fff}
-#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(22px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
+#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(30px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
 body.sol #leyenda{background:#fff;border:1px solid #888}
 #leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
 #leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
@@ -1311,7 +1311,7 @@ try { if ("serviceWorker" in navigator && !/claude\.ai|claudeusercontent/.test(l
 </script>
 <style>
 .leaflet-container{font:13px/1.4 system-ui,sans-serif;background:#14261F}
-.leaflet-top.leaflet-right{top:calc(62px + var(--st))}
+.leaflet-top.leaflet-right{top:calc(76px + var(--st))}
 .leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:none!important;margin-right:10px!important}
 .leaflet-control-zoom a{display:flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;line-height:1!important;font-size:24px!important;
   background:rgba(7,19,31,.88)!important;color:#E6F1F5!important;border:0!important;border-radius:0!important}
