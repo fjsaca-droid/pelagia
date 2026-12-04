@@ -792,7 +792,7 @@ body.sol .chip{background:#fff}
 .chip{max-width:30vw}
 .solbtn{position:absolute;z-index:500;top:calc(24px + var(--st));right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
 body.sol .solbtn{background:#000;color:#fff}
-#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(30px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
+#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(34px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
 body.sol #leyenda{background:#fff;border:1px solid #888}
 #leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
 #leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
