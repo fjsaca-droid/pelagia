@@ -35,7 +35,7 @@ LON_MIN, LON_MAX = -97.0, -83.0
 
 PUERTOS = {
     "La Libertad": (13.49, -89.32),
-    "Jaltepeque (Bahía del Sol)": (13.29, -88.89),
+    "Jaltepeque": (13.29, -88.89),
     "Barra de Santiago": (13.70, -90.02),
     "Jiquilisco (Puerto El Triunfo)": (13.27, -88.55),
     "El Tamarindo": (13.19, -87.91),
