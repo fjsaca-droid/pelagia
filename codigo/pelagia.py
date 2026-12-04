@@ -763,6 +763,12 @@ PLANTILLA = r"""<!doctype html>
 <title>Pelagia · __TITULO__</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="icono-48.png">
+<meta property="og:title" content="Pelagia">
+<meta property="og:description" content="Cartas satelitales de pesca del Pacífico de Centroamérica">
+<meta property="og:image" content="compartir.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="lib/leaflet.css">
 <style>
 /* VOICE: instrumento de lancha, sobrio. IDEA: consola de plotter. PICTURE: el mapa a pantalla completa.
@@ -782,17 +788,17 @@ button,label.btn{font:inherit}
 <style>
 .chip{position:absolute;z-index:500;top:calc(10px + var(--st));left:10px;background:rgba(7,19,31,.88);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
 body.sol .chip{background:#fff}
-.chip b{font-size:16px}.chip small{color:var(--mute);font-size:12px;white-space:nowrap}
+.chip img{height:20px;width:auto;display:block;margin:1px 0 3px}.chip .logo-c{display:none}body.sol .chip .logo-o{display:none}body.sol .chip .logo-c{display:block}.chip small{color:var(--mute);font-size:12px;white-space:nowrap}
 .chip{max-width:30vw}
 .solbtn{position:absolute;z-index:500;top:calc(10px + var(--st));right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
 body.sol .solbtn{background:#000;color:#fff}
-#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(10px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
+#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(22px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
 body.sol #leyenda{background:#fff;border:1px solid #888}
 #leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
 #leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
 </style>
 <div id="mapa" role="application" aria-label="Mapa de temperatura del mar"></div>
-<button class="chip" id="b_chip" aria-label="Abrir reporte"><b>Pelagia</b><small id="chip_f">__TITULO__</small></button>
+<button class="chip" id="b_chip" aria-label="Pelagia — abrir reporte"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt=""><small id="chip_f">__TITULO__</small></button>
 <button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
 <div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span></span></div></div>
 
@@ -864,6 +870,7 @@ h3{font-size:17px;margin:18px 0 6px}
 .wp .acc .btn{flex:1}
 .imgs img{width:100%;border-radius:10px;margin:6px 0;background:#fff}
 .nota{color:var(--mute);font-size:13px}
+.acerca{padding:14px 0 4px}.acerca img{height:40px;width:auto}.acerca .logo-c{display:none}body.sol .acerca .logo-o{display:none}body.sol .acerca .logo-c{display:inline}
 #aviso{background:#3a2a10;color:#FFD38A;padding:10px 12px;border-radius:10px;font-size:14px;display:none;margin:8px 0}
 body.sol #aviso{background:#FFF1C9;color:#000}
 </style>
@@ -899,8 +906,16 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <h3>Imágenes para compartir</h3>
 <div class="imgs"><img src="temperatura_sv.png?v=__VER__" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=__VER__" alt="Cortes" loading="lazy">
 <img src="clorofila.png?v=__VER__" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=__VER__" alt="Temperatura regional" loading="lazy"></div>
+
+</section>
+<section class="hoja" id="h_info" aria-label="Acerca de Pelagia" role="dialog">
+<div class="asa"><h2>Acerca de</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<div class="acerca"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt="Pelagia"></div>
+<p>Cartas satelitales de pesca del Pacífico de Centroamérica: temperatura, clorofila, nubes, profundidades, viento, olas y corrientes. Se actualiza cada mañana.</p>
+<h3>Fuentes de datos</h3>
 <p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML.
 Marcas náuticas: © colaboradores de OpenStreetMap / OpenSeaMap (ODbL). Ayuda para pescar: no usar como equipo de navegación.</p>
+<p class="nota">Actualizado __HORA__</p>
 </section>
 </div>
 <script src="lib/leaflet.js"></script>
@@ -954,18 +969,22 @@ $("b_capas").addEventListener("click", () => abrir("h_capas"));
 $("b_mas").addEventListener("click", () => abrir("h_rep"));
 $("b_chip").addEventListener("click", () => abrir("h_rep"));
 
-const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoomControl: false, attributionControl: true});
-mapa.attributionControl.setPrefix(false);
+const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoomControl: false, attributionControl: false});
 if (matchMedia("(pointer:fine)").matches) L.control.zoom({position: "topright"}).addTo(mapa);
 // escala en millas nauticas
+// boton "Acerca de" (fuentes y creditos)
+const info = L.control({position: "bottomleft"});
+info.onAdd = () => { const b = L.DomUtil.create("button", "infobtn"); b.type = "button"; b.setAttribute("aria-label", "Acerca de Pelagia y fuentes de datos"); b.textContent = "i";
+  L.DomEvent.disableClickPropagation(b); b.addEventListener("click", () => abrir("h_info")); return b; };
+info.addTo(mapa);
 const escalaMN = L.control({position: "bottomright"});
 escalaMN.onAdd = () => { const d = L.DomUtil.create("div", "escala-mn"); d.innerHTML = "<span></span>"; return d; };
 escalaMN.addTo(mapa);
 const pintaEscala = () => { const el = document.querySelector(".escala-mn"); if (!el) return;
   const y = mapa.getSize().y / 2, a = mapa.containerPointToLatLng([0, y]), b = mapa.containerPointToLatLng([100, y]);
-  const mnPor100 = a.distanceTo(b) / 1852, opciones = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
-  const v = opciones.filter(x => x <= mnPor100).pop() || opciones[0];
-  el.style.width = Math.round(100 * v / mnPor100) + "px"; el.firstChild.textContent = v + " mn"; };
+  const mnPor100 = a.distanceTo(b) / 1852;
+  const v = mnPor100 * 0.8;   // recuadro fijo de 80 px; cambia el numero, no el tamano
+  el.style.width = "80px"; el.firstChild.textContent = (v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2)) + " mn"; };
 mapa.on("zoomend moveend", pintaEscala);
 
 const FIJO = "e1";   // version de los archivos fijos (costa, profundidades, relieve): se guardan en el telefono
@@ -1106,7 +1125,6 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     (z >= 9.5 && mapa.hasLayer(capaProf)) ? etiqProf.addTo(mapa) : etiqProf.remove();
     (z >= 7.5 && mapa.hasLayer(puertosPt)) ? puertosLbl.addTo(mapa) : puertosLbl.remove(); };
   mapa.on("zoomend", etiquetas); etiquetas();
-  mapa.attributionControl.addAttribution("NOAA · Copernicus · © OpenStreetMap/OpenSeaMap");
 
   // --- lectura al tocar (sin burbuja) ---
   let lectLL = null;
@@ -1305,9 +1323,9 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 .leaflet-tooltip.zona{color:#FFB347;font-weight:600}
 .leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
-.leaflet-control-attribution{background:rgba(7,19,31,.7)!important;color:#8FA9B8!important;font-size:10px}
-.leaflet-control-attribution a{color:#3DD6D0}
-.escala-mn{border:2px solid #000;border-top:0;background:rgba(255,255,255,.85);color:#000;font-size:12px;font-weight:600;padding:0 4px;height:18px;line-height:16px;margin:0 10px 6px 0!important;box-sizing:border-box;white-space:nowrap}
+.infobtn{width:44px;height:44px;margin:0 0 6px 10px!important;border-radius:50%;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font:italic 700 18px Georgia,serif;cursor:pointer}
+body.sol .infobtn{background:#fff;color:#000;border-color:#000}
+.escala-mn{text-align:center;border:2px solid #000;border-top:0;background:rgba(255,255,255,.85);color:#000;font-size:12px;font-weight:600;padding:0 4px;height:18px;line-height:16px;margin:0 10px 6px 0!important;box-sizing:border-box;white-space:nowrap}
 .prof{color:#0b1b14;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff;transform:translate(-50%,-50%)}
 .pto{color:#fff;font-size:12px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;transform:translate(8px,-50%)}
 body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}

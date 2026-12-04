@@ -1,7 +1,7 @@
 // Pelagia: guarda la app y el ultimo reporte en el telefono para usarla sin senal en el mar.
-const CACHE = "pelagia-v2";
+const CACHE = "pelagia-v3";
 const BASICOS = ["./", "index.html", "lib/leaflet.js", "lib/leaflet.css", "lib/images/layers.png", "lib/images/layers-2x.png",
-  "manifest.webmanifest", "icono-192.png", "icono-512.png", "costa.json", "prof.json", "capa_fondo.png", "capa_fondo_fino.png",
+  "manifest.webmanifest", "icono-192.png", "icono-512.png", "icono-48.png", "favicon-32.png", "logo-blanco.png", "logo-oscuro.png", "costa.json", "prof.json", "capa_fondo.png", "capa_fondo_fino.png",
   "capas.json", "datos.json", "capa_sst.png", "capa_chl.png", "capa_olas.png", "capa_nubes.png",
   "temperatura_sv.png", "cortes.png", "clorofila.png", "temperatura.png"];
 self.addEventListener("install", e => {
