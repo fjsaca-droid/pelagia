@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07131F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pelagia · 2026-12-03</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+/* VOICE: instrumento de lancha, sobrio. IDEA: consola de plotter. PICTURE: el mapa a pantalla completa.
+   COLOUR: noche azul + cian; modo Sol en blanco y negro. TYPE: system, números tabulares. LAYOUT: mapa + franja + barra al pulgar + panel deslizable. */
+:root{color-scheme:dark;--bg:#07131F;--panel:#0F2232;--panel2:#16324A;--ink:#E6F1F5;--mute:#8FA9B8;--acc:#3DD6D0;--line:#24435A;
+  --sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+body.sol{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel2:#EEF2F4;--ink:#000;--mute:#333;--acc:#0A6E6A;--line:#888}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
+button,label.btn{font:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#mapa{flex:1;background:#14261F}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<div id="app">
+<style>
+.chip{position:absolute;z-index:500;top:calc(10px + var(--st));left:10px;background:rgba(7,19,31,.88);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
+body.sol .chip{background:#fff}
+.chip b{font-size:16px}.chip small{color:var(--mute);font-size:12px;white-space:nowrap}
+.chip{max-width:30vw}
+.solbtn{position:absolute;z-index:500;top:calc(10px + var(--st));right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
+body.sol .solbtn{background:#000;color:#fff}
+#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(10px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
+body.sol #leyenda{background:#fff;border:1px solid #888}
+#leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
+#leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
+</style>
+<div id="mapa" role="application" aria-label="Mapa de temperatura del mar"></div>
+<button class="chip" id="b_chip" aria-label="Abrir reporte"><b>Pelagia</b><small id="chip_f">2026-12-03</small></button>
+<button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
+<div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span></span></div></div>
+
+<style>
+#abajo{position:relative;z-index:600;background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--sb)}
+#lect{display:none;align-items:center;gap:8px;padding:8px 12px;background:var(--panel2);font-size:15px;font-variant-numeric:tabular-nums}
+#lect.on{display:flex}
+#lect span{flex:1;line-height:1.35}
+#lect button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
+#lect .wpb{background:var(--acc);color:#07131F;border-radius:10px;font-size:14px;font-weight:700;padding:0 10px}
+body.sol #lect .wpb{color:#fff}
+#inst{display:grid;grid-template-columns:1fr 1fr 2fr;border-bottom:1px solid var(--line)}
+#inst div{padding:6px 10px;border-right:1px solid var(--line)}
+#inst div:last-child{border-right:0}
+#inst small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#inst b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+#inst #i_wp{font-size:18px}
+body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
+#barra{display:grid;grid-template-columns:repeat(4,1fr)}
+#barra button{min-height:58px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#barra button:last-child{border-right:0}
+#barra button.on{color:var(--acc)}
+#barra svg{width:24px;height:24px}
+</style>
+<div id="abajo">
+<div id="lect" aria-live="polite"><span id="lect_t"></span><button class="wpb" id="lect_wp">+ WP</button><button id="lect_x" aria-label="Cerrar lectura">×</button></div>
+<div id="inst" aria-live="polite">
+<div><small>Nudos</small><b id="i_sog">--</b></div>
+<div><small>Rumbo</small><b id="i_cog">--</b></div>
+<div><small id="i_wpn">Waypoint</small><b id="i_wp">--</b></div>
+</div>
+<nav id="barra" aria-label="Controles">
+<button id="b_capas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Capas</button>
+<button id="b_centrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span id="t_centrar">Mi posición</span></button>
+<button id="b_wp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><path d="M12 7v6M9 10h6"/></svg>+ Waypoint</button>
+<button id="b_mas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Reporte</button>
+</nav>
+</div>
+
+<style>
+#velo{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35);display:none}
+#velo.on{display:block}
+.hoja{position:fixed;left:0;right:0;bottom:0;z-index:1000;max-height:82dvh;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;
+  border-top:1px solid var(--line);padding:6px 16px calc(20px + var(--sb));transform:translateY(105%);transition:transform .22s ease;max-width:760px;margin:0 auto}
+.hoja.on{transform:none}
+.asa{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-6px;background:var(--panel);padding:8px 0;z-index:1}
+.asa h2{margin:0;font-size:20px}
+.asa button{min-width:44px;min-height:44px;border:0;background:var(--panel2);color:var(--ink);border-radius:12px;font-size:22px;cursor:pointer}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0 14px}
+.seg button{min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font-size:16px;font-weight:600;cursor:pointer;padding:6px}
+.seg button small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.seg button.on{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+details.mas{border-top:1px solid var(--line);padding-top:6px}
+details.mas summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.tg{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid var(--line);font-size:16px}
+.tg input{width:24px;height:24px;accent-color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:15px;cursor:pointer}
+.btn.prim{background:var(--acc);border:0;color:#07131F;font-weight:700}
+body.sol .btn.prim{color:#fff}
+.fila{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.desde{background:var(--panel2);border-radius:12px;padding:12px 14px;margin:6px 0;font-size:16px;line-height:1.5}
+.desde b{font-size:17px}.desde .f{color:var(--mute);font-size:13px}
+pre{white-space:pre-wrap;font:15px/1.5 system-ui,sans-serif;background:var(--panel2);padding:12px 14px;border-radius:12px;margin:6px 0}
+h3{font-size:17px;margin:18px 0 6px}
+.wp{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wp input{font-size:16px;min-height:44px;width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.wp .dat{grid-column:1/-1;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.wp .acc{grid-column:1/-1;display:flex;gap:8px}
+.wp .acc .btn{flex:1}
+.imgs img{width:100%;border-radius:10px;margin:6px 0;background:#fff}
+.nota{color:var(--mute);font-size:13px}
+#aviso{background:#3a2a10;color:#FFD38A;padding:10px 12px;border-radius:10px;font-size:14px;display:none;margin:8px 0}
+body.sol #aviso{background:#FFF1C9;color:#000}
+</style>
+<div id="velo"></div>
+<section class="hoja" id="h_capas" aria-label="Capas" role="dialog">
+<div class="asa"><h2>Capas</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<p class="nota" style="margin:0">Fondo del mapa</p>
+<div class="seg" id="seg_base"></div>
+<h3>Encima</h3>
+<p class="nota" style="margin:0">Una segunda capa transparente sobre el fondo.</p>
+<div class="seg" id="seg_enc" style="grid-template-columns:repeat(3,1fr)"></div>
+<label class="tg" for="r_op"><span>Transparencia de la capa de encima</span><input id="r_op" type="range" min="15" max="90" value="50" style="width:45%"></label>
+<h3>Flechas</h3>
+<div id="tgs_flechas"></div>
+<h3>Puerto de salida</h3>
+<p class="nota" style="margin:0">Distancias y rumbos se miden desde aquí (o desde tu posición cuando el GPS está activo).</p>
+<div class="seg" id="seg_puerto" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
+<details class="mas"><summary>Más capas</summary><div id="tgs"></div></details>
+</section>
+<section class="hoja" id="h_rep" aria-label="Reporte y waypoints" role="dialog">
+<div class="asa"><h2>Reporte del 2026-12-03</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<div id="aviso"></div>
+<div id="desde" class="desde"></div>
+<details><summary class="nota" style="min-height:44px;display:flex;align-items:center">Reporte técnico completo</summary><pre>PELAGIA - Reporte del 2026-12-03 (NOAA CoastWatch, promedio sin nubes (MUR, respaldo))
+
+Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°15&#x27;N 89°36&#x27;W
+  76 millas náuticas al S de La Libertad
+  Temperatura en el corte: 86.4 °F / 30.2 °C  (cambio de 0.03 °C por km)
+  Clorofila: 0.11 mg/m³ - agua azul limpia
+
+Rango de temperatura en la zona: 83.5 a 87.5 °F (28.6 a 30.9 °C)
+</pre></details>
+<p class="nota">Actualizado 2026-12-04 18:03 UTC</p>
+<h3>Navegación</h3>
+<div class="fila"><button class="btn" id="b_gps">Activar GPS</button><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
+<h3>Waypoints</h3>
+<p class="nota">«+ Waypoint» marca tu posición (o el centro del mapa). Toca un waypoint en el mapa para navegar o borrarlo. Se guardan en este teléfono.</p>
+<div id="l_wps"></div>
+<div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
+<button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
+<h3>Imágenes para compartir</h3>
+<div class="imgs"><img src="temperatura_sv.png?v=20261204180329" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261204180329" alt="Cortes" loading="lazy">
+<img src="clorofila.png?v=20261204180329" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261204180329" alt="Temperatura regional" loading="lazy"></div>
+<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML.
+Marcas náuticas: © colaboradores de OpenStreetMap / OpenSeaMap (ODbL). Ayuda para pescar: no usar como equipo de navegación.</p>
+</section>
+</div>
+<script src="lib/leaflet.js"></script>
+<script>
+{
+const VER = "20261204180329";
+let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gm = (v, eje) => { const a = Math.abs(v); let g = Math.floor(a), m = (a - g) * 60;
+  if (m >= 59.995) { g += 1; m = 0; }
+  return g + "°" + m.toFixed(2).padStart(5, "0") + "'" + (eje === "lat" ? (v >= 0 ? "N" : "S") : (v < 0 ? "W" : "E")); };
+const R = Math.PI / 180, NM = 3440.065;
+const distRumbo = (a, b) => { const la1 = a.lat * R, la2 = b.lat * R, dlo = (b.lng - a.lng) * R;
+  const d = 2 * Math.asin(Math.sqrt(Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dlo / 2) ** 2)) * NM;
+  const br = (Math.atan2(Math.sin(dlo) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dlo)) / R + 360) % 360;
+  return [d, br]; };
+const destino = (p, br, nm) => { const d = nm / NM, b = br * R, la1 = p.lat * R, lo1 = p.lng * R;
+  const la2 = Math.asin(Math.sin(la1) * Math.cos(d) + Math.cos(la1) * Math.sin(d) * Math.cos(b));
+  const lo2 = lo1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la1), Math.cos(d) - Math.sin(la1) * Math.sin(la2));
+  return L.latLng(la2 / R, lo2 / R); };
+const guardar = (k, v) => { try { localStorage.setItem("pelagia_" + k, JSON.stringify(v)); } catch (e) {} };
+const leer = (k, d) => { try { const v = JSON.parse(localStorage.getItem("pelagia_" + k)); return v == null ? d : v; } catch (e) { return d; } };
+const pies = m => Math.round(m / 0.3048 / 10) * 10;
+const rumboTxt = g => ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][Math.round(((g % 360) + 360) % 360 / 45) % 8];
+function vec(gr, lat, lon) { if (!gr) return null; const i = Math.round((lat - gr.lat0) / gr.dlat), j = Math.round((lon - gr.lon0) / gr.dlon);
+  if (i < 0 || j < 0 || i >= gr.nlat || j >= gr.nlon) return null; const u = gr.u[i * gr.nlon + j], v = gr.v[i * gr.nlon + j];
+  return u == null || v == null ? null : {vel: Math.hypot(u, v), hacia: (Math.atan2(u, v) / R + 360) % 360}; }
+function valor(gr, lat, lon) {
+  if (!gr) return null;
+  const i = Math.round((lat - gr.lat0) / gr.dlat), j = Math.round((lon - gr.lon0) / gr.dlon);
+  if (i < 0 || j < 0 || i >= gr.nlat || j >= gr.nlon) return null;
+  return gr.v[i * gr.nlon + j];
+}
+
+// --- modo Sol ---
+const ponerSol = on => { document.body.classList.toggle("sol", on); $("b_sol").setAttribute("aria-pressed", on); $("b_sol").textContent = on ? "Noche" : "Sol"; guardar("sol", on); };
+ponerSol(leer("sol", false));
+$("b_sol").addEventListener("click", () => ponerSol(!document.body.classList.contains("sol")));
+
+// --- hojas deslizables ---
+const velo = $("velo");
+const abrir = id => { document.querySelectorAll(".hoja").forEach(h => h.classList.toggle("on", h.id === id)); velo.classList.add("on"); };
+const cerrar = () => { document.querySelectorAll(".hoja").forEach(h => h.classList.remove("on")); velo.classList.remove("on"); };
+velo.addEventListener("click", cerrar);
+document.querySelectorAll("[data-cierra]").forEach(b => b.addEventListener("click", cerrar));
+document.querySelectorAll(".hoja").forEach(h => { let y0 = null;
+  h.addEventListener("touchstart", e => { y0 = h.scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
+  h.addEventListener("touchend", e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) cerrar(); y0 = null; }, {passive: true}); });
+$("b_capas").addEventListener("click", () => abrir("h_capas"));
+$("b_mas").addEventListener("click", () => abrir("h_rep"));
+$("b_chip").addEventListener("click", () => abrir("h_rep"));
+
+const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoomControl: false, attributionControl: true});
+mapa.attributionControl.setPrefix(false);
+if (matchMedia("(pointer:fine)").matches) L.control.zoom({position: "topright"}).addTo(mapa);
+L.control.scale({imperial: false, position: "bottomright"}).addTo(mapa);
+
+const FIJO = "e1";   // version de los archivos fijos (costa, profundidades, relieve): se guardan en el telefono
+const fechaCorta = f => { if (!f) return "?"; const m = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"]; const p = f.split("-"); return (+p[2]) + " " + m[+p[1] - 1]; };
+Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json()), fetch("datos.json?v=" + VER, {cache: "no-store"}).then(r => r.json()),
+             fetch("costa.json?e=" + FIJO).then(r => r.json()).catch(() => ({}))]).then(([C, D, COSTA]) => {
+  C.tierra = COSTA.tierra; C.agua = COSTA.agua;
+  if (C.fechas) $("chip_f").textContent = "datos " + fechaCorta(C.fechas.sst);
+  // profundidades: se cargan solo cuando hacen falta (zoom cercano, capa Fondo o al tocar el mapa)
+  let PROF = null, cargandoProf = null;
+  const cargarProf = () => cargandoProf || (cargandoProf = fetch("prof.json?e=" + FIJO).then(r => r.json()).then(P => {
+    PROF = P; D.prof = P.prof; D.prof_fina = P.prof_fina; armarProf(P.contornos); refrescarLect(); return P; }).catch(() => null));
+  const todo = L.latLngBounds(C.region);
+  mapa.setMaxBounds(todo.pad(0.05));
+  mapa.setMinZoom(Math.max(4, mapa.getBoundsZoom(todo, false) - 0.25));
+  mapa.fitBounds(leer("vista", null) || C.zoom_inicial);
+  mapa.on("moveend", () => { const b = mapa.getBounds(); guardar("vista", [[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]); });
+  mapa.createPane("datos").style.zIndex = 350;
+  mapa.createPane("tierra").style.zIndex = 390;
+  if (C.tierra) L.geoJSON(C.tierra, {pane: "tierra", renderer: L.svg({pane: "tierra"}), interactive: false,
+    style: {color: "#B8C9BF", weight: 1, fillColor: "#14261F", fillOpacity: 1}}).addTo(mapa);
+
+  // --- capas base: botones grandes ---
+  const NOMBRES = {sst: ["Temperatura", "pase de la tarde"], nubes: ["Sin nubes", "promedio de temperatura"], chl: ["Clorofila", "color del agua"],
+    fondo: ["Fondo", "relieve y profundidad"], olas: ["Olas", "altura en pies, mediodía"]};
+  const base = {};
+  for (const k of Object.keys(C.imagenes)) {
+    const im = C.imagenes[k];
+    const sufijo = im.fijo ? "?e=" + FIJO : "?v=" + VER;
+    const capasIm = [L.imageOverlay(im.archivo + sufijo, im.limites, {pane: "datos"})];
+    if (im.archivo2) capasIm.push(L.imageOverlay(im.archivo2 + sufijo, im.limites2, {pane: "datos"}));
+    base[k] = capasIm.length > 1 ? L.layerGroup(capasIm) : capasIm[0];
+  }
+  let actual = base[leer("base", "sst")] ? leer("base", "sst") : "sst";
+  base[actual].addTo(mapa);
+  const pintaLey = () => { const l = C.leyendas[actual] || C.leyendas.sst; const d = $("leyenda");
+    d.querySelector(".barra").style.background = "linear-gradient(90deg," + l.grad + ")";
+    const s = d.querySelectorAll(".ext span"); s[0].textContent = l.bajo; s[1].textContent = l.alto; };
+  const seg = $("seg_base");
+  const pintaSeg = () => seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
+  for (const k of ["sst", "chl", "fondo", "olas", "nubes"]) { if (!base[k]) continue;
+    const b = document.createElement("button"); b.dataset.k = k; b.innerHTML = "<span></span><small></small>";
+    b.firstChild.textContent = NOMBRES[k][0]; b.lastChild.textContent = NOMBRES[k][1];
+    b.addEventListener("click", () => { mapa.removeLayer(base[actual]); actual = k; base[k].addTo(mapa); guardar("base", k); pintaLey(); pintaSeg(); if (k === "fondo") cargarProf(); refrescarLect(); cerrar(); });
+    seg.appendChild(b); }
+  pintaLey(); pintaSeg();
+  // ----- capa encima, con transparencia -----
+  const encima = {};
+  for (const k of Object.keys(C.imagenes)) { const im = C.imagenes[k], suf = im.fijo ? "?e=" + FIJO : "?v=" + VER;
+    const cs = [L.imageOverlay(im.archivo + suf, im.limites, {pane: "encima"})];
+    if (im.archivo2) cs.push(L.imageOverlay(im.archivo2 + suf, im.limites2, {pane: "encima"}));
+    encima[k] = cs; }
+  mapa.createPane("encima").style.zIndex = 360;
+  let encK = leer("encima", null), opac = leer("opac", 50);
+  $("r_op").value = opac;
+  const ponerEnc = () => { Object.values(encima).forEach(cs => cs.forEach(c => mapa.removeLayer(c)));
+    if (encK && encK !== actual && encima[encK]) encima[encK].forEach(c => c.setOpacity(opac / 100).addTo(mapa));
+    $("seg_enc").querySelectorAll("button").forEach(b => { const on = (b.dataset.k || null) === (encK && encK !== actual ? encK : null);
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); };
+  [["", "Nada"], ...["sst", "chl", "fondo", "olas", "nubes"].filter(k => base[k]).map(k => [k, NOMBRES[k][0]])].forEach(([k, n]) => {
+    const b = document.createElement("button"); b.dataset.k = k; b.textContent = n; b.style.minHeight = "48px";
+    b.addEventListener("click", () => { encK = k || null; guardar("encima", encK); if (encK === "fondo") cargarProf(); ponerEnc(); });
+    $("seg_enc").appendChild(b); });
+  $("r_op").addEventListener("input", e => { opac = +e.target.value; guardar("opac", opac); Object.values(encima).forEach(cs => cs.forEach(c => c.setOpacity(opac / 100))); });
+  seg.addEventListener("click", () => setTimeout(ponerEnc, 0));
+  ponerEnc();
+  const listaPuertos = C.puertos.concat(C.puntos.map(p => ({nombre: p.nombre, lat: p.lat, lon: p.lon})))
+    .filter((p, i, a) => a.findIndex(q => q.nombre === p.nombre) === i);
+  const elegido = leer("puerto", "La Libertad");
+  const pp0 = listaPuertos.find(p => p.nombre === elegido) || listaPuertos.find(p => p.nombre === "La Libertad") || listaPuertos[0];
+  if (pp0) LIB = {lat: pp0.lat, lon: pp0.lon, nombre: pp0.nombre};
+  const segP = $("seg_puerto");
+  const pintaP = () => segP.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.n === LIB.nombre); b.setAttribute("aria-pressed", b.dataset.n === LIB.nombre); });
+  listaPuertos.forEach(p => { const b = document.createElement("button"); b.dataset.n = p.nombre; b.textContent = p.nombre; b.style.minHeight = "48px";
+    b.addEventListener("click", () => { LIB = {lat: p.lat, lon: p.lon, nombre: p.nombre}; guardar("puerto", p.nombre); pintaP(); refrescarLect(); reporteDesde(); });
+    segP.appendChild(b); });
+  pintaP();
+
+  // --- capas extra ---
+  const sobre = {};
+  let etiqProf = L.layerGroup();
+  const capaProf = L.layerGroup();
+  sobre.prof = ["Líneas de profundidad", capaProf, true];
+  function armarProf(fc) {
+    if (!fc) return;
+    L.geoJSON(fc, {style: f => ({color: "#000", weight: f.properties.m >= 1000 ? 1 : 0.8, opacity: 0.7})})
+      .bindTooltip(l => pies(l.feature.properties.m) + " pies (" + Math.round(l.feature.properties.m) + " m)", {sticky: true}).addTo(capaProf);
+    fc.features.forEach(f => { const c = f.geometry.coordinates; if (c.length < 25) return;
+      for (const k of [Math.floor(c.length / 3), Math.floor(2 * c.length / 3)])
+        etiqProf.addLayer(L.marker([c[k][1], c[k][0]], {interactive: false, icon: L.divIcon({className: "prof", iconSize: null, html: pies(f.properties.m).toLocaleString("es") + " ft"})})); });
+    etiquetas();
+  }
+  sobre.cortes = ["Cortes de temperatura", L.geoJSON(C.cortes, {style: {color: "#fff", weight: 2}, interactive: false}), true];
+  sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fillOpacity: 0.12, interactive: false})
+      .bindTooltip(esc(z.nombre), {permanent: true, direction: "center", className: "zona"}))), true];
+  sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
+      .bindTooltip(esc(p.nombre), {permanent: true, direction: "right", offset: [10, 0], className: "punto"}))), true];
+  sobre.marcas = ["Marcas náuticas (OpenSeaMap)", L.layerGroup(C.marcas.map(m => L.circleMarker([m.lat, m.lon], {radius: 5, color: "#000", weight: 1, fillColor: m.color, fillOpacity: 1, interactive: false}))), false];
+  // ----- flechas (viento y corrientes) -----
+  const flechas = (g, escala, max, paso) => { const lin = [];
+    for (let i = 0; i < g.nlat; i += paso) for (let j = 0; j < g.nlon; j += paso) {
+      const u = g.u[i * g.nlon + j], v = g.v[i * g.nlon + j]; if (u == null || v == null) continue;
+      const vel = Math.hypot(u, v); if (vel < 0.05) continue;
+      const lat = g.lat0 + i * g.dlat, lon = g.lon0 + j * g.dlon, k = escala * Math.min(vel, max) / max / vel, c = Math.cos(lat * R);
+      const la2 = lat + v * k, lo2 = lon + u * k / c, ang = Math.atan2(v, u), h = escala * 0.28;
+      lin.push([[lat, lon], [la2, lo2]]);
+      for (const s of [0.5, -0.5]) { const b = ang + Math.PI + s; lin.push([[la2, lo2], [la2 + h * Math.sin(b), lo2 + h * Math.cos(b) / c]]); }
+    } return lin; };
+  const FL = {};
+  if (D.viento) FL.viento = ["Viento (mediodía)", L.layerGroup([L.polyline(flechas(D.viento, 0.32, 25, 1), {color: "#000", weight: 4, opacity: 0.5, interactive: false}),
+    L.polyline(flechas(D.viento, 0.32, 25, 1), {color: "#fff", weight: 2, interactive: false})])];
+  if (D.corr) FL.corr = ["Corrientes", L.layerGroup([L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#000", weight: 3.5, opacity: 0.5, interactive: false}),
+    L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#FFD23F", weight: 1.8, interactive: false})])];
+  const estF = leer("flechas", {});
+  if (!Object.keys(FL).length) $("tgs_flechas").innerHTML = '<p class="nota">Viento y corrientes todavía no están disponibles en este reporte.</p>';
+  for (const [k, [nom, capa]] of Object.entries(FL)) {
+    if (estF[k]) capa.addTo(mapa);
+    const lab = document.createElement("label"); lab.className = "tg"; lab.innerHTML = "<span></span><input type='checkbox'>";
+    lab.firstChild.textContent = nom; const inp = lab.querySelector("input"); inp.checked = !!estF[k];
+    inp.addEventListener("change", () => { inp.checked ? capa.addTo(mapa) : mapa.removeLayer(capa); estF[k] = inp.checked; guardar("flechas", estF); });
+    $("tgs_flechas").appendChild(lab); }
+  const puertosLbl = L.layerGroup(), puertosPt = L.layerGroup();
+  C.puertos.forEach(p => { puertosPt.addLayer(L.circleMarker([p.lat, p.lon], {radius: 5, color: "#fff", weight: 2, fillColor: "#e33", fillOpacity: 1, interactive: false}));
+    puertosLbl.addLayer(L.marker([p.lat, p.lon], {interactive: false, icon: L.divIcon({className: "pto", iconSize: null, html: esc(p.nombre)})})); });
+  sobre.puertos = ["Puertos", puertosPt, true];
+  const estado = leer("sobre", {});
+  const tgs = $("tgs");
+  for (const [k, [nom, capa, def]] of Object.entries(sobre)) {
+    const on = estado[k] == null ? def : estado[k];
+    if (on) capa.addTo(mapa);
+    const lab = document.createElement("label"); lab.className = "tg"; lab.innerHTML = "<span></span><input type='checkbox'>";
+    lab.firstChild.textContent = nom; const inp = lab.querySelector("input"); inp.checked = on;
+    inp.addEventListener("change", () => { inp.checked ? capa.addTo(mapa) : mapa.removeLayer(capa); estado[k] = inp.checked; guardar("sobre", estado); etiquetas(); });
+    tgs.appendChild(lab);
+  }
+  const etiquetas = () => { const z = mapa.getZoom();
+    if (z >= 8 && !PROF) cargarProf();
+    (z >= 9.5 && mapa.hasLayer(capaProf)) ? etiqProf.addTo(mapa) : etiqProf.remove();
+    (z >= 7.5 && mapa.hasLayer(puertosPt)) ? puertosLbl.addTo(mapa) : puertosLbl.remove(); };
+  mapa.on("zoomend", etiquetas); etiquetas();
+  mapa.attributionControl.addAttribution("NOAA · Copernicus · © OpenStreetMap/OpenSeaMap");
+
+  // --- lectura al tocar (sin burbuja) ---
+  let lectLL = null;
+  const mira = L.circleMarker([0, 0], {radius: 9, color: "#fff", weight: 3, fill: false, interactive: false});
+  const textoPunto = ll => {
+    const t = valor(D[actual === "nubes" ? "nubes" : "sst"], ll.lat, ll.lng), c = valor(D.chl, ll.lat, ll.lng);
+    let p = valor(D.prof_fina, ll.lat, ll.lng); if (p == null) p = valor(D.prof, ll.lat, ll.lng);
+    const [d, br] = distRumbo(pos || L.latLng(LIB.lat, LIB.lon), ll);
+    const partes = [];
+    partes.push(t == null ? "sin dato" : t.toFixed(1) + " °F");
+    if (c != null) partes.push(c < 0.15 ? "agua azul" : c < 0.4 ? "verde-azul" : "agua verde");
+    if (p != null && p > 0) partes.push(pies(p).toLocaleString("es") + " ft");
+    const w = vec(D.viento, ll.lat, ll.lng), cr = vec(D.corr, ll.lat, ll.lng), ol = valor(D.olas, ll.lat, ll.lng);
+    const extra = [];
+    if (w) extra.push("viento " + w.vel.toFixed(0) + " kn del " + rumboTxt(w.hacia + 180));
+    if (ol != null) extra.push("olas " + ol.toFixed(1) + " ft");
+    if (cr) extra.push("corriente " + cr.vel.toFixed(1) + " kn al " + rumboTxt(cr.hacia));
+    return "<b>" + partes.join(" · ") + "</b><br>" + gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + d.toFixed(1) + " mn " + br.toFixed(0) + "° " +
+      (pos ? "de tu posición" : "de " + esc(LIB.nombre)) + (extra.length ? "<br>" + extra.join(" · ") : "");
+  };
+  const refrescarLect = () => { if (lectLL) $("lect_t").innerHTML = textoPunto(lectLL); };
+  mapa.on("click", e => { lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
+  $("lect_x").addEventListener("click", () => { lectLL = null; mira.remove(); $("lect").classList.remove("on"); });
+  $("lect_wp").addEventListener("click", () => { if (lectLL) agregarWp(lectLL); $("lect_x").click(); });
+
+  // --- GPS y navegación ---
+  let wps = leer("wps", []), activo = leer("activo", null), pos = null, ultima = null, sog = null, cog = null, seguir = true, watchId = null, simT = null, wake = null;
+  const rastro = L.polyline([], {color: "#3DD6D0", weight: 3, opacity: 0.9, interactive: false}).addTo(mapa);
+  const linea = L.polyline([], {color: "#FF2D95", weight: 3, dashArray: "8 8", interactive: false}).addTo(mapa);
+  const capaWps = L.layerGroup().addTo(mapa);
+  const barcoIcono = rot => L.divIcon({className: "", iconSize: [34, 34], iconAnchor: [17, 17],
+    html: '<svg viewBox="0 0 28 28" width="34" height="34" style="transform:rotate(' + (rot || 0) + 'deg)" aria-hidden="true"><path d="M14 2 L22 24 L14 19 L6 24 Z" fill="#FF2D95" stroke="#fff" stroke-width="2"/></svg>'});
+  const barco = L.marker([0, 0], {icon: barcoIcono(0), interactive: false, zIndexOffset: 1000});
+  const wpIcono = act => L.divIcon({className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+    html: '<svg viewBox="0 0 18 18" width="26" height="26" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="' + (act ? "#FF2D95" : "#fff") + '" stroke="#000" stroke-width="2"/><circle cx="9" cy="9" r="2" fill="#000"/></svg>'});
+  const aviso = t => { const a = $("aviso"); a.textContent = t; a.style.display = t ? "block" : "none"; };
+  function guardarWps() { guardar("wps", wps); guardar("activo", activo); }
+  function borrarWp(i) { wps.splice(i, 1); if (activo === i) activo = null; else if (activo > i) activo--; guardarWps(); pintarWps(); actualizar(); }
+  function irA(i) { activo = i; guardarWps(); pintarWps(); actualizar(); }
+  function agregarWp(ll) { wps.push({nombre: "WP " + (wps.length + 1), lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5)}); guardarWps(); pintarWps();
+    $("msg_wp").textContent = "Waypoint guardado"; }
+  function menuWp(i) {
+    const w = wps[i], div = document.createElement("div");
+    div.innerHTML = '<b></b><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar</button></div>';
+    div.querySelector("b").textContent = w.nombre;
+    const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
+    div.querySelector("div").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
+    const bs = div.querySelectorAll("button"); bs[0].textContent = activo === i ? "Dejar de navegar" : "Navegar aquí";
+    const pp = L.popup({closeButton: true}).setLatLng([w.lat, w.lon]).setContent(div).openOn(mapa);
+    bs[0].addEventListener("click", () => { irA(activo === i ? null : i); mapa.closePopup(pp); });
+    bs[1].addEventListener("click", () => { borrarWp(i); mapa.closePopup(pp); });
+  }
+  function pintarWps() {
+    capaWps.clearLayers();
+    wps.forEach((w, i) => L.marker([w.lat, w.lon], {icon: wpIcono(activo === i)}).bindTooltip(esc(w.nombre), {permanent: true, direction: "right", offset: [12, 0]})
+      .on("click", ev => { L.DomEvent.stopPropagation(ev); menuWp(i); }).addTo(capaWps));
+    const cont = $("l_wps"); cont.innerHTML = "";
+    if (!wps.length) { cont.innerHTML = '<p class="nota">Sin waypoints todavía.</p>'; return; }
+    wps.forEach((w, i) => {
+      const el = document.createElement("div"); el.className = "wp";
+      el.innerHTML = '<input type="text" aria-label="Nombre del waypoint"><span></span><div class="dat"></div><div class="acc"><button class="btn"></button><button class="btn">Borrar</button></div>';
+      const inp = el.querySelector("input"); inp.value = w.nombre;
+      inp.addEventListener("change", () => { w.nombre = inp.value.trim() || w.nombre; guardarWps(); pintarWps(); });
+      const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
+      el.querySelector(".dat").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
+      const [bIr, bBo] = el.querySelectorAll(".acc button");
+      bIr.textContent = activo === i ? "Dejar de navegar" : "Navegar"; if (activo !== i) bIr.classList.add("prim");
+      bIr.addEventListener("click", () => { irA(activo === i ? null : i); if (activo === i) cerrar(); });
+      bBo.addEventListener("click", () => borrarWp(i));
+      cont.appendChild(el);
+    });
+  }
+  function actualizar() {
+    $("i_sog").textContent = sog == null ? "--" : sog.toFixed(1);
+    $("i_cog").textContent = cog == null ? "--" : cog.toFixed(0) + "°";
+    const w = activo != null ? wps[activo] : null;
+    if (w && pos) {
+      const [d, br] = distRumbo(pos, L.latLng(w.lat, w.lon)), eta = sog && sog > 0.5 ? d / sog : null;
+      $("i_wpn").textContent = w.nombre;
+      $("i_wp").textContent = d.toFixed(1) + " mn " + br.toFixed(0) + "°" + (eta == null ? "" : " · " + (eta >= 1 ? Math.floor(eta) + "h" : "") + Math.round((eta % 1) * 60) + "m");
+      linea.setLatLngs([pos, [w.lat, w.lon]]);
+    } else { $("i_wpn").textContent = w ? w.nombre : "Waypoint"; $("i_wp").textContent = w ? "sin posición" : "--"; linea.setLatLngs([]); }
+    $("b_gps").textContent = watchId == null ? "Activar GPS" : "Apagar GPS";
+    $("t_centrar").textContent = pos ? (seguir ? "Siguiendo" : "Centrar") : "Mi posición";
+    $("b_centrar").classList.toggle("on", !!pos && seguir);
+  }
+  function nuevaPos(ll, velKn, rumboGr) {
+    const ahora = Date.now();
+    if (ultima && (velKn == null || rumboGr == null)) {
+      const [d, br] = distRumbo(ultima.ll, ll), h = (ahora - ultima.t) / 3600000;
+      if (d > 0.005 && h > 0 && d / h < 80) { if (velKn == null) velKn = d / h; if (rumboGr == null) rumboGr = br; }
+    }
+    pos = ll; if (velKn != null) sog = velKn; if (rumboGr != null) cog = rumboGr; ultima = {ll, t: ahora};
+    if (!mapa.hasLayer(barco)) barco.addTo(mapa);
+    barco.setLatLng(ll).setIcon(barcoIcono(cog || 0));
+    rastro.addLatLng(ll);
+    if (seguir) mapa.panTo(ll, {animate: false});
+    actualizar(); refrescarLect();
+  }
+  async function mantenerPantalla(on) { try { if (on && "wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); else if (!on && wake) { await wake.release(); wake = null; } } catch (e) {} }
+  function gpsOn() {
+    if (!("geolocation" in navigator)) { aviso("Este teléfono no da GPS a la página. Toca el mapa y usa «+ WP», o prueba «Simular viaje»."); abrir("h_rep"); return; }
+    try {
+      watchId = navigator.geolocation.watchPosition(p => { aviso("");
+        nuevaPos(L.latLng(p.coords.latitude, p.coords.longitude), p.coords.speed == null ? null : p.coords.speed * 1.94384,
+          p.coords.heading == null || isNaN(p.coords.heading) ? null : p.coords.heading); },
+        e => { if (e.code === 1) { aviso("GPS bloqueado aquí. Dentro de claude.ai el visor no da acceso al GPS: abre Pelagia desde su sitio propio, o usa «Simular viaje»."); gpsOff(); abrir("h_rep"); }
+               else aviso("Buscando señal GPS…"); },
+        {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
+      seguir = true; mantenerPantalla(true);
+    } catch (e) { aviso("GPS bloqueado en este visor. Usa «Simular viaje»."); abrir("h_rep"); }
+    actualizar();
+  }
+  function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; mantenerPantalla(false); actualizar(); }
+  function simular() {
+    if (simT) { clearInterval(simT); simT = null; $("b_sim").textContent = "Simular viaje"; return; }
+    if (!pos) nuevaPos(L.latLng(LIB.lat - 0.05, LIB.lon), 0, 180);
+    $("b_sim").textContent = "Parar simulación"; seguir = true; cerrar();
+    simT = setInterval(() => {
+      let br = cog == null ? 180 : cog;
+      if (activo != null && wps[activo]) { const [d, b] = distRumbo(pos, L.latLng(wps[activo].lat, wps[activo].lon)); br = b; if (d < 0.2) { simular(); return; } }
+      ultima = null; nuevaPos(destino(pos, br, 22 * 30 / 3600), 22, br);
+    }, 1000);
+  }
+  $("b_centrar").addEventListener("click", () => {
+    if (!pos) { gpsOn(); return; }
+    seguir = !seguir || true; mapa.setView(pos, Math.max(mapa.getZoom(), 10)); actualizar(); });
+  mapa.on("dragstart", () => { if (seguir) { seguir = false; actualizar(); } });
+  $("b_wp").addEventListener("click", () => agregarWp(pos || mapa.getCenter()));
+  $("b_gps").addEventListener("click", () => { watchId == null ? gpsOn() : gpsOff(); cerrar(); });
+  $("b_sim").addEventListener("click", simular);
+  $("b_parar").addEventListener("click", () => irA(null));
+  $("b_rastro").addEventListener("click", () => rastro.setLatLngs([]));
+  mapa.on("contextmenu", e => { agregarWp(e.latlng); });
+  $("f_gpx").addEventListener("change", ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    f.text().then(txt => {
+      const xml = new DOMParser().parseFromString(txt, "application/xml"); let n = 0;
+      xml.querySelectorAll("wpt").forEach(w => { const la = parseFloat(w.getAttribute("lat")), lo = parseFloat(w.getAttribute("lon"));
+        if (isFinite(la) && isFinite(lo)) { const nm = w.querySelector("name"); wps.push({nombre: nm ? nm.textContent.trim() : "WP " + (wps.length + 1), lat: la, lon: lo}); n++; } });
+      guardarWps(); pintarWps(); $("msg_wp").textContent = n + " waypoints importados";
+    }).catch(() => { $("msg_wp").textContent = "No se pudo leer el archivo"; });
+  });
+  $("b_copiagpx").addEventListener("click", () => {
+    const x = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+    const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Pelagia" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+      wps.map(w => '  <wpt lat="' + w.lat + '" lon="' + w.lon + '"><name>' + x(w.nombre) + '</name></wpt>').join("\n") + "\n</gpx>\n";
+    navigator.clipboard.writeText(gpx).then(() => { $("msg_wp").textContent = "GPX copiado"; }, () => { $("msg_wp").textContent = "No se pudo copiar"; });
+  });
+  // ----- reporte desde el puerto escogido (o tu posición) -----
+  const clase = c => c == null ? "sin dato" : c < 0.15 ? "agua azul" : c < 0.4 ? "verde-azul" : "agua verde";
+  function reporteDesde() {
+    const o = pos || L.latLng(LIB.lat, LIB.lon), nombre = pos ? "tu posición" : LIB.nombre;
+    let mejor = null;
+    (C.cortes.features || []).forEach(f => f.geometry.coordinates.forEach(([x, y]) => {
+      const [d, br] = distRumbo(o, L.latLng(y, x)); if (!mejor || d < mejor.d) mejor = {d, br, lat: y, lon: x}; }));
+    let azul = null; const g = D.chl;
+    for (let i = 0; i < g.nlat; i++) for (let j = 0; j < g.nlon; j++) { const v = g.v[i * g.nlon + j]; if (v == null || v >= 0.15) continue;
+      const ll = L.latLng(g.lat0 + i * g.dlat, g.lon0 + j * g.dlon), [d, br] = distRumbo(o, ll); if (!azul || d < azul.d) azul = {d, br}; }
+    const tAqui = valor(D.sst, o.lat, o.lng);
+    const el = $("desde"); el.innerHTML = "";
+    const add = (h, t) => { const e = document.createElement(h); e.textContent = t; el.appendChild(e); return e; };
+    add("b", "Desde " + nombre);
+    if (mejor && mejor.d <= 120) {
+      const t = valor(D.sst, mejor.lat, mejor.lon), c = valor(D.chl, mejor.lat, mejor.lon);
+      add("div", "Corte más cercano: " + mejor.d.toFixed(0) + " mn al " + mejor.br.toFixed(0) + "°" + (t == null ? "" : ", " + t.toFixed(1) + " °F") + ", " + clase(c) + ".");
+    } else add("div", "Hoy no hay cortes marcados a menos de 120 mn.");
+    add("div", azul ? "Agua azul más cercana: " + azul.d.toFixed(0) + " mn al " + azul.br.toFixed(0) + "°." : "No se ve agua azul en el área (puede haber nubes).");
+    if (tAqui != null) add("div", "Temperatura frente a " + (pos ? "ti" : nombre) + ": " + tAqui.toFixed(1) + " °F.");
+    const off = L.latLng(o.lat - 0.15, o.lng);   // un poco mar adentro
+    const w = vec(D.viento, off.lat, off.lng), ol = valor(D.olas, off.lat, off.lng), per = valor(D.olas_per, off.lat, off.lng);
+    if (w || ol != null) add("div", "Mediodía: " + (w ? "viento " + w.vel.toFixed(0) + " nudos del " + rumboTxt(w.hacia + 180) : "") +
+      (w && ol != null ? " · " : "") + (ol != null ? "olas " + ol.toFixed(1) + " ft" + (per != null ? " cada " + per.toFixed(0) + " s" : "") : "") + ".");
+    add("div", "Temperatura del " + fechaCorta(C.fechas && C.fechas.sst) + " · clorofila del " + fechaCorta(C.fechas && C.fechas.chl) + " (NOAA publica con 1 a 3 días de atraso)" + (C.fechas && C.fechas.viento ? " · viento y olas: pronóstico para hoy" : "") + ".").className = "f";
+  }
+  reporteDesde();
+  $("b_mas").addEventListener("click", reporteDesde); $("b_chip").addEventListener("click", reporteDesde);
+  pintarWps(); actualizar();
+}).catch(err => { $("mapa").textContent = "No se pudo cargar el mapa: " + err; });
+
+// --- instalar como app y uso sin señal (solo en el sitio propio; claude.ai no lo permite) ---
+try { if ("serviceWorker" in navigator && !/claude\.ai|claudeusercontent/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+}
+</script>
+<style>
+.leaflet-container{font:13px/1.4 system-ui,sans-serif;background:#14261F}
+.leaflet-top.leaflet-right{top:calc(62px + var(--st))}
+.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:none!important;margin-right:10px!important}
+.leaflet-control-zoom a{display:flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;line-height:1!important;font-size:24px!important;
+  background:rgba(7,19,31,.88)!important;color:#E6F1F5!important;border:0!important;border-radius:0!important}
+.leaflet-control-zoom a+a{border-top:1px solid var(--line)!important}
+body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink)}
+.leaflet-popup-content{margin:12px 14px;font-size:15px}
+.leaflet-tooltip{background:rgba(7,19,31,.85);color:#E6F1F5;border:0;box-shadow:none;font-size:13px}
+.leaflet-tooltip.zona{color:#FFB347;font-weight:600}
+.leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
+body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
+.leaflet-control-attribution{background:rgba(7,19,31,.7)!important;color:#8FA9B8!important;font-size:10px}
+.leaflet-control-attribution a{color:#3DD6D0}
+.leaflet-control-scale-line{background:rgba(255,255,255,.8)}
+.prof{color:#0b1b14;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff;transform:translate(-50%,-50%)}
+.pto{color:#fff;font-size:12px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;transform:translate(8px,-50%)}
+body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}
+.diamante{width:16px;height:16px;background:#FFE600;border:2px solid #000;transform:rotate(45deg)}
+</style>
+</body></html>

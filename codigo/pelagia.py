@@ -1,0 +1,1441 @@
+#!/usr/bin/env python3
+"""
+Pelagia - reporte diario de cartas satelitales
+
+Baja de NOAA (gratis) la temperatura del mar (SST) y la clorofila del
+Pacifico de El Salvador y Guatemala, genera los mapas, detecta los cortes
+de temperatura y escribe un reporte del dia.
+
+Uso:
+    python3 pelagia.py           # datos reales de NOAA
+    python3 pelagia.py --demo    # datos simulados, para probar sin internet
+
+Requisitos: Python 3.9+, numpy y matplotlib
+    pip3 install numpy matplotlib
+Salida: carpeta salida/AAAA-MM-DD/ con PNGs, reporte.txt e index.html
+"""
+import csv, io, math, os, sys, datetime, urllib.request, urllib.parse, urllib.error, warnings
+
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.colors import LogNorm
+
+# ---- Region: Pacifico de Guatemala y El Salvador ----
+LAT_MIN, LAT_MAX = 7.5, 16.6
+LON_MIN, LON_MAX = -97.0, -83.0
+
+PUERTOS = {
+    "La Libertad": (13.49, -89.32),
+    "Jaltepeque (Bahía del Sol)": (13.29, -88.89),
+    "Barra de Santiago": (13.70, -90.02),
+    "Jiquilisco (Puerto El Triunfo)": (13.27, -88.55),
+    "El Tamarindo": (13.19, -87.91),
+    "Acajutla": (13.57, -89.84),
+    "Puerto San Jose (GT)": (13.92, -90.82),
+    "Huatulco (MX)": (15.74, -96.13),
+    "Puerto Chiapas (MX)": (14.70, -92.40),
+    "Corinto (NI)": (12.48, -87.17),
+    "Flamingo (CR)": (10.43, -85.79),
+    "Quepos (CR)": (9.42, -84.17),
+}
+
+# Recuadro "El Salvador" igual al de Terrafin: 11°50'-13°50'N, 88°20'-90°20'W
+ZOOM_SV = (11 + 50 / 60, 13 + 50 / 60, -(90 + 20 / 60), -(88 + 20 / 60))
+
+RADIO_NM = 80  # millas nauticas desde La Libertad donde se busca el corte
+
+# ---- Fuentes NOAA ERDDAP ----
+# Principal: pase de la tarde (como Terrafin), 2 km. Respaldo: MUR sin nubes (mas suavizado).
+SST = dict(server="https://coastwatch.noaa.gov/erddap", ds="noaacwLEOACSPOSSTL3SnrtPMDay",
+           var="sea_surface_temperature", dims=3, stride=2, dias=1)
+SST_SIN_NUBES = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="jplMURSST41",
+           var="analysed_sst", dims=3, stride=5, dias=1)
+SST_RESPALDO = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="jplMURSST41",
+           var="analysed_sst", dims=3, stride=5, dias=1)
+CHL_RESPALDO = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="nesdisVHNnoaa20chlaDaily",
+           var="chlor_a", dims=4, stride=2, dias=5)
+CHL = [dict(server="https://coastwatch.noaa.gov/erddap", ds=d, var="chlor_a", dims=4, stride=2, dias=5)
+       for d in ("noaacwS3AOLCIchlaDaily", "noaacwS3BOLCIchlaDaily")]  # Sentinel-3A y 3B, 4 km, 7 dias
+
+
+def url_erddap(src, lat_desc):
+    la = f"({LAT_MAX}):{src['stride']}:({LAT_MIN})" if lat_desc else f"({LAT_MIN}):{src['stride']}:({LAT_MAX})"
+    lo = f"({LON_MIN}):{src['stride']}:({LON_MAX})"
+    t = "[(last)]" if src["dias"] == 1 else f"[last-{src['dias'] - 1}:1:last]"
+    alt = "[0]" if src["dims"] == 4 else ""
+    return f"{src['server']}/griddap/{src['ds']}.csv?{src['var']}{t}{alt}[{la}][{lo}]"
+
+
+def bajar(src):
+    """Devuelve (lats, lons, grid, fecha). Promedia los dias disponibles."""
+    ultimo_error = None
+    texto = None
+    for intento in range(2):   # NOAA a veces tarda o falla: reintentar una vez y si no, pasar al respaldo
+        for lat_desc in (False, True):
+            url = url_erddap(src, lat_desc).replace("[", "%5B").replace("]", "%5D")
+            try:
+                print("  bajando", src["ds"], "..." if intento == 0 else f"(reintento {intento})")
+                with urllib.request.urlopen(url, timeout=90) as r:
+                    texto = r.read().decode("utf-8")
+                break
+            except urllib.error.HTTPError as e:  # ERDDAP rechaza el orden de latitud equivocado
+                ultimo_error = e
+            except Exception as e:
+                ultimo_error = e
+                break
+        if texto is not None:
+            break
+        import time; time.sleep(15)
+    if texto is None:
+        raise RuntimeError(f"No se pudo bajar {src['ds']}: {ultimo_error}")
+
+    filas = list(csv.reader(io.StringIO(texto)))[2:]   # 2 filas de encabezado
+    datos = {}
+    fechas = set()
+    for f in filas:
+        t, lat, lon, val = f[0], float(f[-3]), float(f[-2]), f[-1]
+        fechas.add(t[:10])
+        if val in ("NaN", ""):
+            continue
+        datos.setdefault((lat, lon), []).append(float(val))
+    lats = sorted({k[0] for k in datos} | {float(f[-3]) for f in filas})
+    lons = sorted({float(f[-2]) for f in filas})
+    li = {v: i for i, v in enumerate(lats)}
+    lj = {v: j for j, v in enumerate(lons)}
+    grid = np.full((len(lats), len(lons)), np.nan)
+    for (lat, lon), vals in datos.items():
+        grid[li[lat], lj[lon]] = np.mean(vals)
+    return np.array(lats), np.array(lons), grid, max(fechas)
+
+
+def bajar_vars(server, ds, vars_, tsel, extra="", stride=1, lat_desc=True, lon360=False, _intento_formato=0):
+    """Baja varias variables de ERDDAP para la region en un tiempo dado. Devuelve lats, lons, {var: grilla}, fecha.
+    Prueba solo las 4 combinaciones de orden de latitud y longitud 0-360 que usan los distintos servidores."""
+    la = f"({LAT_MAX}):{stride}:({LAT_MIN})" if lat_desc else f"({LAT_MIN}):{stride}:({LAT_MAX})"
+    lo = f"({LON_MIN + 360}):{stride}:({LON_MAX + 360})" if lon360 else f"({LON_MIN}):{stride}:({LON_MAX})"
+    q = ",".join(f"{v}[{tsel}]{extra}[{la}][{lo}]" for v in vars_)
+    url = f"{server}/griddap/{ds}.csv?{q}".replace("[", "%5B").replace("]", "%5D")
+    ultimo = None
+    for intento in range(3):
+        try:
+            texto = urllib.request.urlopen(url, timeout=180).read().decode()
+            break
+        except urllib.error.HTTPError as e:
+            if _intento_formato < 3:
+                n = _intento_formato + 1
+                return bajar_vars(server, ds, vars_, tsel, extra, stride, lat_desc=(n % 2 == 0), lon360=(n >= 2), _intento_formato=n)
+            raise
+        except Exception as e:
+            ultimo = e; import time; time.sleep(15 * (intento + 1))
+    else:
+        raise RuntimeError(f"No se pudo bajar {ds}: {ultimo}")
+    filas = list(csv.reader(io.StringIO(texto)))
+    cab = filas[0]; filas = filas[2:]
+    ila, ilo = cab.index("latitude"), cab.index("longitude")
+    aj = lambda x: x - 360 if x > 180 else x
+    lats = np.array(sorted({float(f[ila]) for f in filas})); lons = np.array(sorted({aj(float(f[ilo])) for f in filas}))
+    li = {v: i for i, v in enumerate(lats)}; lj = {v: j for j, v in enumerate(lons)}
+    out = {v: np.full((len(lats), len(lons)), np.nan) for v in vars_}
+    for f in filas:
+        i, j = li[float(f[ila])], lj[aj(float(f[ilo]))]
+        for v in vars_:
+            x = f[cab.index(v)]
+            if x not in ("NaN", ""):
+                out[v][i, j] = float(x)
+    return lats, lons, out, filas[0][0] if filas else ""
+
+
+def bajar_mar_y_viento():
+    """Viento (GFS), olas (WaveWatch III) para hoy al mediodia, y corrientes (ultimo dia)."""
+    hoy = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT18:00:00Z")   # 12:00 en El Salvador
+    res = {}
+    try:
+        print("  bajando viento (GFS) ...")
+        la, lo, g, t = bajar_vars("https://pae-paha.pacioos.hawaii.edu/erddap", "ncep_global", ["ugrd10m", "vgrd10m"], f"({hoy})")
+        res["viento"] = (la, lo, g["ugrd10m"] * 1.94384, g["vgrd10m"] * 1.94384, t)   # m/s -> nudos
+    except Exception as e:
+        print("  aviso: sin viento:", e)
+    try:
+        print("  bajando olas (WaveWatch III) ...")
+        la, lo, g, t = bajar_vars("https://pae-paha.pacioos.hawaii.edu/erddap", "ww3_global", ["Thgt", "Tdir", "Tper"], f"({hoy})", extra="[0]")
+        res["olas"] = (la, lo, g["Thgt"] * 3.28084, g["Tdir"], g["Tper"], t)   # m -> pies
+    except Exception as e:
+        print("  aviso: sin olas:", e)
+    try:
+        print("  bajando corrientes ...")
+        la, lo, g, t = bajar_vars("https://cwcgom.aoml.noaa.gov/erddap", "miamicurrents", ["u_current", "v_current"], "(last)")
+        res["corr"] = (la, lo, g["u_current"] * 1.94384, g["v_current"] * 1.94384, t)   # m/s -> nudos
+    except Exception as e:
+        print("  aviso: sin corrientes:", e)
+    return res
+
+
+def demo():
+    """Campos simulados con forma realista (costa al norte, agua calida al SO)."""
+    lats = np.linspace(LAT_MIN, LAT_MAX, 104)
+    lons = np.linspace(LON_MIN, LON_MAX, 174)
+    LO, LA = np.meshgrid(lons, lats)
+    costa = 13.95 - 0.12 * (LO + 92.5) + 0.05 * np.sin(LO * 3)
+    tierra = LA > costa
+    rng = np.random.default_rng(4)
+    sst = 27.2 + 1.6 * np.tanh(((LA - 12.9) + 0.35 * (LO + 89.8)) * 3.2) * -1
+    sst += 0.6 * np.exp(-(((LO + 90.6) / 0.5) ** 2 + ((LA - 12.4) / 0.4) ** 2))
+    sst += rng.normal(0, 0.05, sst.shape)
+    chl = np.exp(-(costa - LA) * 2.2) * 4 + 0.07 + 0.05 * rng.random(sst.shape)
+    sst[tierra] = np.nan
+    chl[tierra] = np.nan
+    chl[rng.random(chl.shape) < 0.12] = np.nan  # nubes
+    hoy = datetime.date.today().isoformat()
+    return (lats, lons, sst, hoy), (lats, lons, chl, hoy)
+
+
+def detectar_cortes(lats, lons, sst):
+    """Gradiente de temperatura en grados C por km. Devuelve grad y el punto mas fuerte."""
+    dlat_km = np.gradient(lats) * 111.0
+    dlon_km = np.gradient(lons) * 111.0 * np.cos(np.radians(lats.mean()))
+    s = sst.copy()
+    # suavizado simple 3x3 ignorando NaN
+    pad = np.pad(s, 1, constant_values=np.nan)
+    pila = np.stack([pad[i:i + s.shape[0], j:j + s.shape[1]] for i in range(3) for j in range(3)])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        s = np.nanmean(pila, axis=0)
+    gy, gx = np.gradient(s)
+    grad = np.hypot(gy / dlat_km[:, None], gx / dlon_km[None, :])
+    grad[np.isnan(sst)] = np.nan
+    # ignorar los 10 km pegados a la costa (ruido de borde)
+    cerca_costa = np.zeros_like(sst, dtype=bool)
+    tierra = np.isnan(sst)
+    for di in range(-3, 4):
+        for dj in range(-3, 4):
+            cerca_costa |= np.roll(np.roll(tierra, di, 0), dj, 1)
+    g = np.where(cerca_costa, np.nan, grad)
+    g[:4, :] = np.nan; g[-4:, :] = np.nan; g[:, :4] = np.nan; g[:, -4:] = np.nan  # bordes del mapa
+    # solo dentro del radio de pesca (RADIO_NM desde La Libertad)
+    LA, LO = np.meshgrid(lats, lons, indexing="ij")
+    b0, l0 = PUERTOS["La Libertad"]
+    dist_nm = 60 * np.hypot(LA - b0, (LO - l0) * math.cos(math.radians(b0)))
+    g[dist_nm > RADIO_NM] = np.nan
+    i, j = np.unravel_index(np.nanargmax(g), g.shape)
+    return grad, (lats[i], lons[j], sst[i, j], g[i, j])
+
+
+def distancia_rumbo(a, b):
+    """Millas nauticas y rumbo de a hacia b."""
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    d = 2 * math.asin(math.sqrt(math.sin((la2 - la1) / 2) ** 2 +
+                                math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2))
+    nm = d * 3440.065
+    br = math.degrees(math.atan2(math.sin(lo2 - lo1) * math.cos(la2),
+                                 math.cos(la1) * math.sin(la2) - math.sin(la1) * math.cos(la2) * math.cos(lo2 - lo1)))
+    rumbos = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
+    return nm, rumbos[int(((br + 360) % 360 + 22.5) // 45) % 8]
+
+
+
+def _etopo_franjas(la0, la1, lo0, lo1, paso):
+    lats_l, lons, filas_prof = [], None, []
+    la = la0
+    while la < la1 - 1e-9:
+        la2 = min(la + 0.5, la1)
+        url = (f"https://coastwatch.pfeg.noaa.gov/erddap/griddap/ETOPO_2022_v1_15s.csv?z"
+               f"[({la}):{paso}:({la2})][({lo0}):{paso}:({lo1})]").replace("[", "%5B").replace("]", "%5D")
+        filas = list(csv.reader(io.StringIO(urllib.request.urlopen(url, timeout=300).read().decode())))[2:]
+        fl = sorted({float(f[0]) for f in filas}); fo = sorted({float(f[1]) for f in filas})
+        li = {v: i for i, v in enumerate(fl)}; lj = {v: j for j, v in enumerate(fo)}
+        g = np.full((len(fl), len(fo)), np.nan, dtype=np.float32)
+        for f in filas:
+            g[li[float(f[0])], lj[float(f[1])]] = -float(f[2])
+        if lats_l and abs(fl[0] - lats_l[-1]) < 1e-6:
+            fl = fl[1:]; g = g[1:]
+        lats_l += fl; filas_prof.append(g); lons = np.array(fo)
+        la = la2
+    return np.array(lats_l), lons, np.vstack(filas_prof)
+
+
+# Zona con batimetria a resolucion completa (15" ~ 450 m)
+ZONA_FINA = (11.5, 14.6, -92.5, -87.3)
+
+
+def bajar_batimetria_fina():
+    cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "batimetria_fina.npz")
+    if os.path.exists(cache):
+        z = np.load(cache)
+        return z["lats"], z["lons"], z["prof"]
+    print("  bajando batimetria a resolucion completa para El Salvador/Guatemala (solo la primera vez) ...")
+    la, lo, pr = _etopo_franjas(*ZONA_FINA, 1)
+    np.savez_compressed(cache, lats=la, lons=lo, prof=pr)
+    return la, lo, pr
+
+
+def bajar_batimetria():
+    """Profundidades de NOAA ETOPO 2022 (incluye GEBCO), 15 segundos de arco, usadas cada 30" (~900 m).
+    Se baja una vez y se guarda en batimetria.npz."""
+    cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "batimetria.npz")
+    if os.path.exists(cache):
+        z = np.load(cache)
+        if z.get("version") is not None and int(z["version"]) == 2:
+            return z["lats"], z["lons"], z["prof"]
+    lats_l, lons, filas_prof = [], None, []
+    print("  bajando batimetria detallada ETOPO 2022 (solo la primera vez, tarda) ...")
+    paso_lat = 1.0
+    la = LAT_MIN
+    while la < LAT_MAX - 1e-9:   # por franjas, para no pedir un archivo enorme
+        la2 = min(la + paso_lat, LAT_MAX)
+        url = (f"https://coastwatch.pfeg.noaa.gov/erddap/griddap/ETOPO_2022_v1_15s.csv?z"
+               f"[({la}):2:({la2})][({LON_MIN}):2:({LON_MAX})]").replace("[", "%5B").replace("]", "%5D")
+        texto = urllib.request.urlopen(url, timeout=300).read().decode()
+        filas = list(csv.reader(io.StringIO(texto)))[2:]
+        fl = sorted({float(f[0]) for f in filas}); fo = sorted({float(f[1]) for f in filas})
+        li = {v: i for i, v in enumerate(fl)}; lj = {v: j for j, v in enumerate(fo)}
+        g = np.full((len(fl), len(fo)), np.nan)
+        for f in filas:
+            g[li[float(f[0])], lj[float(f[1])]] = -float(f[2])
+        if lats_l and abs(fl[0] - lats_l[-1]) < 1e-6:   # fila repetida en el borde de la franja
+            fl = fl[1:]; g = g[1:]
+        lats_l += fl; filas_prof.append(g); lons = np.array(fo)
+        la = la2
+    lats = np.array(lats_l); prof = np.vstack(filas_prof)
+    np.savez_compressed(cache, lats=lats, lons=lons, prof=prof.astype(np.float32), version=2)
+    return lats, lons, prof
+
+
+def leer_coord(txt):
+    """Acepta 13.58, -89.87, 13°35'N, 89°52'W o 13 35.0 N."""
+    t = txt.strip().upper().replace("°", " ").replace("'", " ").replace('"', " ")
+    signo = -1 if (t.endswith("W") or t.endswith("O") or t.endswith("S") or t.startswith("-")) else 1
+    t = t.rstrip("NSEWO ").lstrip("-")
+    partes = [float(x) for x in t.split()]
+    v = partes[0] + (partes[1] / 60 if len(partes) > 1 else 0) + (partes[2] / 3600 if len(partes) > 2 else 0)
+    return signo * v
+
+
+def leer_puntos():
+    """Lee puntos.csv (nombre,lat,lon,radio_nm). radio_nm > 0 dibuja un circulo de esa zona."""
+    archivo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "puntos.csv")
+    puntos = []
+    if os.path.exists(archivo):
+        with open(archivo, encoding="utf-8") as fh:
+            for f in csv.DictReader(l for l in fh if l.strip() and not l.startswith("#")):
+                try:
+                    puntos.append((f["nombre"].strip(), leer_coord(f["lat"]), leer_coord(f["lon"]),
+                                   float(f.get("radio_nm") or 0)))
+                except Exception as e:
+                    print("  aviso: punto ignorado", f, e)
+    return puntos
+
+
+PUNTOS = leer_puntos()
+
+
+def leer_zonas():
+    """Lee zonas.csv (nombre,lat,lon): las filas con el mismo nombre son las esquinas de una zona."""
+    archivo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zonas.csv")
+    zonas = {}
+    if os.path.exists(archivo):
+        with open(archivo, encoding="utf-8") as fh:
+            for f in csv.DictReader(l for l in fh if l.strip() and not l.startswith("#")):
+                try:
+                    zonas.setdefault(f["nombre"].strip(), []).append((leer_coord(f["lat"]), leer_coord(f["lon"])))
+                except Exception as e:
+                    print("  aviso: esquina ignorada", f, e)
+    return zonas
+
+
+ZONAS = leer_zonas()
+
+# ---- Carta nautica libre: OpenSeaMap / OpenStreetMap (datos ODbL) via Overpass ----
+OVERPASS = "https://overpass-api.de/api/interpreter"
+ESTILO_MARCAS = {   # tipo OSM -> (marcador, color, nombre en espanol)
+    "dumping_ground": ("s", "#FF8C00", "Zona de vertido"),
+    "wreck": ("X", "#FF3B30", "Naufragio"),
+    "rock": ("+", "#FF3B30", "Roca"),
+    "obstruction": ("x", "#FF3B30", "Obstrucción"),
+    "light_major": ("*", "#FFE600", "Faro"),
+    "light_minor": ("*", "#FFE600", "Luz"),
+    "landmark": ("^", "#FFFFFF", "Punto notable"),
+    "anchorage": ("v", "#7FDBFF", "Fondeadero"),
+    "harbour": ("h", "#7FDBFF", "Puerto"),
+    "restricted_area": ("s", "#FF8C00", "Área restringida"),
+    "mooring": ("o", "#7FDBFF", "Amarre"),
+    "pile": ("|", "#FFFFFF", "Pilote"),
+    "buoy_lateral": ("o", "#FF5E8A", "Boya"),
+}
+
+
+def bajar_marcas():
+    """Marcas nauticas de OpenStreetMap (seamark:*) en la region. Cache de 7 dias en marcas.json."""
+    import json, time
+    cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "marcas.json")
+    if os.path.exists(cache) and time.time() - os.path.getmtime(cache) < 7 * 86400:
+        return json.load(open(cache, encoding="utf-8"))
+    try:
+        return _bajar_marcas(cache)
+    except Exception as e:
+        if os.path.exists(cache):   # sin conexion: usar la copia guardada aunque sea vieja
+            print("  aviso: uso marcas guardadas,", e)
+            return json.load(open(cache, encoding="utf-8"))
+        raise
+
+
+def _bajar_marcas(cache):
+    import json
+    q = (f'[out:json][timeout:90];(nwr["seamark:type"]({LAT_MIN},{LON_MIN},{LAT_MAX},{LON_MAX}););out center tags;')
+    req = urllib.request.Request(OVERPASS, data=("data=" + urllib.parse.quote(q)).encode(),
+                                 headers={"User-Agent": "Pelagia/0.1 (cartas de pesca)"})
+    print("  bajando marcas nauticas de OpenSeaMap ...")
+    datos = json.loads(urllib.request.urlopen(req, timeout=150).read().decode())
+    marcas = []
+    for e in datos.get("elements", []):
+        t = e.get("tags", {})
+        la = e.get("lat", e.get("center", {}).get("lat")); lo = e.get("lon", e.get("center", {}).get("lon"))
+        if la is None:
+            continue
+        tipo = t.get("seamark:type", "")
+        if tipo in ("gate", "bridge", "lock_basin"):   # obras de rio, no sirven en el mar
+            continue
+        nombre = t.get("seamark:name") or t.get("name") or ""
+        marcas.append(dict(tipo=tipo, lat=la, lon=lo, nombre=nombre))
+    json.dump(marcas, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
+    return marcas
+
+
+def leer_tierra():
+    """Costa vectorial desde tierra.geojson: tierra de OpenStreetMap con esteros y lagunas costeras recortados."""
+    import json
+    for nombre in ("tierra.geojson", "tierra_simple.geojson"):
+        archivo = os.path.join(os.path.dirname(os.path.abspath(__file__)), nombre)
+        if os.path.exists(archivo):
+            return json.load(open(archivo, encoding="utf-8"))
+    return None
+
+
+TIERRA = leer_tierra()
+
+
+def leer_agua():
+    """Esteros, lagunas costeras y canales (OpenStreetMap) desde agua.geojson."""
+    import json
+    archivo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agua.geojson")
+    return json.load(open(archivo, encoding="utf-8")) if os.path.exists(archivo) else None
+
+
+AGUA = leer_agua()
+COLOR_ESTERO = "#3A8FD0"
+
+
+def rellenar_costa(grid, no_tocar=None, pasos=5):
+    """Solo para dibujar: extiende los datos unas celdas hacia tierra para que la costa vectorial
+    tape el borde y no se vean cuadritos. No toca las nubes."""
+    g = grid.copy()
+    for _ in range(pasos):
+        vacio = np.isnan(g)
+        if no_tocar is not None and no_tocar.shape == g.shape:
+            vacio &= ~no_tocar
+        if not vacio.any():
+            break
+        pad = np.pad(g, 1, constant_values=np.nan)
+        vec = np.stack([pad[1 + di:1 + di + g.shape[0], 1 + dj:1 + dj + g.shape[1]]
+                        for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            media = np.nanmean(vec, axis=0)
+        g[vacio & ~np.isnan(media)] = media[vacio & ~np.isnan(media)]
+    return g
+
+
+MARCAS = []
+NUBES = [None]   # mascara de nubes del pase de la tarde (para pintarlas en gris)
+
+
+def gms(v, eje):
+    """Formato de grados y minutos: 13°20'N / 89°50'W."""
+    a = abs(v); g = int(a + 1e-9); m = round((a - g) * 60)
+    if m == 60: g, m = g + 1, 0
+    letra = ("N" if v >= 0 else "S") if eje == "lat" else ("W" if v < 0 else "E")
+    return f"{g}°{m:02d}'{letra}"
+
+
+def a_f(c):
+    return c * 9 / 5 + 32
+
+
+def mapa(lats, lons, grid, titulo, archivo, cmap, etiqueta, norm=None, cortes=None,
+         bati=None, zoom=None, vmin=None, vmax=None, cortes_fc=None):
+    la0, la1, lo0, lo1 = zoom if zoom else (LAT_MIN, LAT_MAX, LON_MIN, LON_MAX)
+    paso = 10 / 60 if zoom else 1.0
+    fig, ax = plt.subplots(figsize=(9, 8) if zoom else (11, 8), dpi=130)
+    ax.set_facecolor("#14261F")  # tierra / sin dato
+    nub = NUBES[0] if (etiqueta == "°F" and NUBES[0] is not None and NUBES[0].shape == grid.shape) else None
+    if TIERRA is not None:
+        grid = rellenar_costa(grid, nub)
+    im = ax.pcolormesh(lons, lats, grid, cmap=cmap, norm=norm, vmin=vmin, vmax=vmax, shading="auto")
+    if TIERRA is not None:
+        from matplotlib.path import Path as _Path
+        from matplotlib.patches import PathPatch as _PP
+        for f in TIERRA["features"]:
+            verts, codes = [], []
+            for anillo in f["geometry"]["coordinates"]:   # exterior + huecos (esteros, lagunas)
+                verts += anillo; codes += [_Path.MOVETO] + [_Path.LINETO] * (len(anillo) - 2) + [_Path.CLOSEPOLY]
+            ax.add_patch(_PP(_Path(verts, codes), facecolor="#14261F", edgecolor="#B8C9BF", lw=0.5, zorder=2.5))
+        for f in (AGUA or {"features": []})["features"]:
+            verts, codes = [], []
+            for anillo in f["geometry"]["coordinates"]:
+                verts += anillo; codes += [_Path.MOVETO] + [_Path.LINETO] * (len(anillo) - 2) + [_Path.CLOSEPOLY]
+            ax.add_patch(_PP(_Path(verts, codes), facecolor=COLOR_ESTERO, edgecolor="none", zorder=2.6))
+    if etiqueta == "°F" and NUBES[0] is not None and NUBES[0].shape == grid.shape:
+        ax.pcolormesh(lons, lats, np.where(NUBES[0], 1.0, np.nan), cmap=matplotlib.colors.ListedColormap(["#C8CED3"]),
+                      shading="auto")
+    if bati is not None:
+        bl, bo, bp = bati
+        pies = [120, 300, 600, 1000, 3000, 10000] if not zoom else NIVELES_PIES
+        cs = ax.contour(bo, bl, bp, levels=[p * 0.3048 for p in pies], colors="black", linewidths=0.5, alpha=0.7)
+        ax.clabel(cs, fmt=lambda v: f"{round(v / 0.3048):,} ft".replace(",", " "), fontsize=6.5, inline=True)
+    if cortes_fc is not None:
+        for f in cortes_fc["features"]:
+            c = np.array(f["geometry"]["coordinates"])
+            ax.plot(c[:, 0], c[:, 1], color="white", lw=2, zorder=2.7)
+    elif cortes is not None:
+        ax.contour(lons, lats, cortes, levels=[np.nanpercentile(cortes, 95)], colors="white", linewidths=1.6)
+    for nombre, (la, lo) in PUERTOS.items():
+        if la0 <= la <= la1 and lo0 <= lo <= lo1:
+            ax.plot(lo, la, "o", color="red", ms=5, mec="white")
+            ax.annotate(nombre, (lo, la), xytext=(4, 6), textcoords="offset points", color="white", fontsize=8,
+                        fontweight="bold")
+    vistos = set()
+    for m in MARCAS:
+        if not (la0 <= m["lat"] <= la1 and lo0 <= m["lon"] <= lo1):
+            continue
+        mk, col, nom_tipo = ESTILO_MARCAS.get(m["tipo"], (".", "#DDDDDD", m["tipo"]))
+        ax.plot(m["lon"], m["lat"], marker=mk, color=col, ms=6 if mk != "." else 4, mec="black", mew=0.6,
+                label=nom_tipo if nom_tipo not in vistos else None, ls="none")
+        vistos.add(nom_tipo)
+        if m["nombre"] and zoom:
+            ax.annotate(m["nombre"][:28], (m["lon"], m["lat"]), xytext=(4, 3), textcoords="offset points",
+                        color=col, fontsize=6.5)
+    if vistos:
+        ax.legend(loc="lower left", fontsize=7, framealpha=0.85, title="OpenSeaMap", title_fontsize=7)
+    for nombre, esquinas in ZONAS.items():
+        ys = [p[0] for p in esquinas] + [esquinas[0][0]]
+        xs = [p[1] for p in esquinas] + [esquinas[0][1]]
+        ax.fill(xs, ys, facecolor="#FF8C00", alpha=0.12, edgecolor="none")
+        ax.plot(xs, ys, color="#FF8C00", lw=1.8, ls="--")
+        cy, cx = np.mean(ys[:-1]), np.mean(xs[:-1])
+        if la0 <= cy <= la1 and lo0 <= cx <= lo1:
+            ax.annotate(nombre, (cx, cy), ha="center", va="center", color="#FFB347", fontsize=7.5 if zoom else 6.5,
+                        fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="#07131F", ec="none", alpha=0.6))
+    for nombre, la, lo, r in PUNTOS:
+        if not (la0 - 0.5 <= la <= la1 + 0.5 and lo0 - 0.5 <= lo <= lo1 + 0.5):
+            continue
+        if r > 0:
+            th = np.linspace(0, 2 * np.pi, 120)
+            ax.plot(lo + r / 60 / math.cos(math.radians(la)) * np.cos(th), la + r / 60 * np.sin(th),
+                    color="#FFE600", lw=1.6, ls="--")
+        ax.plot(lo, la, marker="D", color="#FFE600", ms=8, mec="black", mew=1.2)
+        ax.annotate(nombre, (lo, la), xytext=(7, -13), textcoords="offset points", color="#FFE600",
+                    fontsize=8, fontweight="bold",
+                    bbox=dict(boxstyle="round,pad=0.25", fc="#07131F", ec="#FFE600", lw=0.8, alpha=0.85))
+    ax.set_xlim(lo0, lo1); ax.set_ylim(la0, la1)
+    ax.set_aspect(1 / math.cos(math.radians((la0 + la1) / 2)))
+    ax.set_xticks(np.arange(math.ceil(lo0 / paso) * paso, lo1 + 1e-6, paso))
+    ax.set_yticks(np.arange(math.ceil(la0 / paso) * paso, la1 + 1e-6, paso))
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: gms(v, "lon")))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: gms(v, "lat")))
+    ax.tick_params(labelsize=7.5); plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
+    ax.grid(color="#C0392B", linewidth=0.5, alpha=0.6)
+    ax.set_title(titulo, fontsize=11.5)
+    fig.colorbar(im, ax=ax, label=etiqueta, shrink=0.8)
+    fig.tight_layout()
+    fig.savefig(archivo)
+    plt.close(fig)
+
+
+
+# ======================= MAPA INTERACTIVO =======================
+
+def _png_capa(grid, archivo, cmap, vmin=None, vmax=None, norm=None, color_nan="#14261F", nubes=None):
+    """Guarda la grilla como imagen pura (sin ejes) para usar de capa en el mapa."""
+    from matplotlib import cm, colors
+    c = plt.get_cmap(cmap)
+    nrm = norm or colors.Normalize(vmin=vmin, vmax=vmax)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        rgba = c(nrm(np.ma.masked_invalid(grid)))
+    rgba[np.isnan(grid)] = colors.to_rgba(color_nan)
+    if nubes is not None and nubes.shape == grid.shape:
+        rgba[nubes] = colors.to_rgba("#C8CED3")
+    plt.imsave(archivo, np.flipud(rgba))
+
+
+CMAP_FONDO = None
+
+
+def _png_relieve(lats, lons, prof, archivo):
+    """Fondo marino sombreado (relieve) coloreado por profundidad."""
+    from matplotlib.colors import LightSource, LinearSegmentedColormap, to_rgba
+    global CMAP_FONDO
+    if CMAP_FONDO is None:
+        CMAP_FONDO = LinearSegmentedColormap.from_list("fondo", ["#04122B", "#0B3D7A", "#1F7BB8", "#58B9D8", "#BDEBF2"])
+    z = np.nan_to_num(prof.astype(float), nan=0.0)
+    dy = float(abs(lats[1] - lats[0])) * 111000; dx = float(abs(lons[1] - lons[0])) * 111000 * math.cos(math.radians(float(lats.mean())))
+    ls = LightSource(azdeg=315, altdeg=40)
+    # color en escala raiz: da mas tonos a la plataforma y al veril (0-500 m), donde se pesca
+    elev = -np.clip(z, 0, 6000)
+    hs = ls.hillshade(elev, vert_exag=4, dx=dx, dy=dy)
+    color = CMAP_FONDO(np.sqrt(np.clip(z, 0, 6000) / 6000) * -1 + 1)
+    rgb = ls.blend_soft_light(color[..., :3], hs[..., None])
+    rgb = np.dstack([rgb, np.ones(rgb.shape[:2])])
+    rgb[(z <= 0) | np.isnan(prof)] = to_rgba("#14261F")
+    plt.imsave(archivo, np.flipud(rgb))
+
+
+def _grilla_json(lats, lons, grid, dec):
+    vals = [None if np.isnan(v) else round(float(v), dec) for v in grid.ravel()]
+    return dict(lat0=float(lats[0]), dlat=float((lats[-1] - lats[0]) / (len(lats) - 1)), nlat=len(lats),
+                lon0=float(lons[0]), dlon=float((lons[-1] - lons[0]) / (len(lons) - 1)), nlon=len(lons), v=vals)
+
+
+def _limites(lats, lons):
+    dla = (lats[-1] - lats[0]) / (len(lats) - 1) / 2; dlo = (lons[-1] - lons[0]) / (len(lons) - 1) / 2
+    return [[float(lats[0] - dla), float(lons[0] - dlo)], [float(lats[-1] + dla), float(lons[-1] + dlo)]]
+
+
+def _contornos_geojson(lats, lons, grid, niveles, prop):
+    fig, ax = plt.subplots()
+    cs = ax.contour(lons, lats, grid, levels=niveles)
+    feats = []
+    for nivel, path in zip(cs.levels, cs.get_paths()):
+        for poly in path.to_polygons(closed_only=False):
+            if len(poly) < 3:
+                continue
+            coords = []
+            for x, y in poly:
+                if np.isfinite(x):
+                    c = [round(float(x), 3), round(float(y), 3)]
+                    if not coords or c != coords[-1]:
+                        coords.append(c)
+            if len(coords) > 1:
+                feats.append(dict(type="Feature", properties={prop: float(nivel)},
+                                  geometry=dict(type="LineString", coordinates=coords)))
+    plt.close(fig)
+    return dict(type="FeatureCollection", features=feats)
+
+
+NIVELES_PIES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000]
+NIVELES_PROF = [round(p * 0.3048, 3) for p in NIVELES_PIES]   # se dibujan en pies; el dato esta en metros
+
+
+def _contornos_mixtos(bati, bati_fina):
+    bl, bo, bp = bati
+    if bati_fina is None:
+        return _contornos_geojson(bl, bo, bp, NIVELES_PROF, "m")
+    fl, fo, fp = bati_fina
+    gruesa = bp.copy()
+    dentro = (bl[:, None] > fl[0] + 0.02) & (bl[:, None] < fl[-1] - 0.02) & (bo[None, :] > fo[0] + 0.02) & (bo[None, :] < fo[-1] - 0.02)
+    gruesa[dentro] = np.nan
+    a = _contornos_geojson(bl, bo, gruesa, NIVELES_PROF, "m")
+    b = _contornos_geojson(fl, fo, fp, NIVELES_PROF, "m")
+    a["features"] += b["features"]
+    return a
+
+
+def _cortes_filtrados(la, lo, grad):
+    """Solo cortes de verdad: cambio fuerte de temperatura y de al menos ~10 km de largo (max. 15 lineas)."""
+    nivel = max(0.05, float(np.nanpercentile(grad, 97)))   # 0.05 C/km ~ 0.17 F por milla
+    fc = _contornos_geojson(la, lo, grad, [nivel], "g")
+    def largo(f):
+        c = np.array(f["geometry"]["coordinates"])
+        return float(np.hypot(*np.diff(c, axis=0).T).sum()) if len(c) > 1 else 0.0
+    fs = [f for f in fc["features"] if largo(f) >= 0.1]
+    fs.sort(key=largo, reverse=True)
+    fc["features"] = fs[:15]
+    return fc
+
+
+def generar_estaticos(carpeta, bati, bati_fina):
+    """Archivos que casi no cambian (costa, esteros, profundidades, relieve). Se publican una vez."""
+    import json
+    json.dump({"tierra": TIERRA, "agua": AGUA}, open(os.path.join(carpeta, "costa.json"), "w", encoding="utf-8"), separators=(",", ":"))
+    bl, bo, bp = bati
+    prof = {"contornos": _contornos_mixtos(bati, bati_fina), "prof": _grilla_json(bl[::4], bo[::4], bp[::4, ::4], 0)}
+    _png_relieve(bl, bo, bp, os.path.join(carpeta, "capa_fondo.png"))
+    if bati_fina is not None:
+        fl, fo, fp = bati_fina
+        prof["prof_fina"] = _grilla_json(fl[::3], fo[::3], fp[::3, ::3], 0)
+        _png_relieve(fl, fo, fp, os.path.join(carpeta, "capa_fondo_fino.png"))
+    json.dump(prof, open(os.path.join(carpeta, "prof.json"), "w", encoding="utf-8"), separators=(",", ":"))
+
+
+def _vec_json(lats, lons, u, v):
+    g = _grilla_json(lats, lons, u, 1); g["u"] = g.pop("v")
+    g["v"] = [None if np.isnan(x) else round(float(x), 1) for x in v.ravel()]
+    return g
+
+
+def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, reporte, titulo, hora, fuente_sst,
+                        bati_fina=None, cortes_fc=None, fechas=None, mar=None):
+    """Escribe index.html y lo que cambia cada dia: capa_*.png, datos.json, capas.json."""
+    import json
+    la, lo, sst = sst_t
+    la2, lo2, chl = chl_t
+    rell = (lambda g, n=None: rellenar_costa(g, n)) if TIERRA is not None else (lambda g, n=None: g)
+    _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), "turbo", fmin, fmax, nubes=NUBES[0])
+    _png_capa(rell(chl), os.path.join(carpeta, "capa_chl.png"), "viridis", norm=LogNorm(0.05, 5), color_nan="#1c232b")
+    capas_img = {"sst": dict(archivo="capa_sst.png", limites=_limites(la, lo))}
+    datos = {"sst": _grilla_json(la, lo, a_f(sst), 1), "chl": _grilla_json(la2, lo2, chl, 2)}
+    if sst_n is not None:
+        ln, lon_n, gn = sst_n
+        _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), "turbo", fmin, fmax)
+        capas_img["nubes"] = dict(archivo="capa_nubes.png", limites=_limites(ln, lon_n))
+        datos["nubes"] = _grilla_json(ln, lon_n, a_f(gn), 1)
+    capas_img["chl"] = dict(archivo="capa_chl.png", limites=_limites(la2, lo2))
+    mar = mar or {}
+    fechas = dict(fechas or {})
+    if "olas" in mar:
+        ol, oo, hg, dr, per, t = mar["olas"]
+        _png_capa(rell(hg), os.path.join(carpeta, "capa_olas.png"), "YlGnBu", 0, 12, color_nan="#1c232b")
+        capas_img["olas"] = dict(archivo="capa_olas.png", limites=_limites(ol, oo))
+        datos["olas"] = _grilla_json(ol, oo, hg, 1); datos["olas_dir"] = _grilla_json(ol, oo, dr, 0)
+        datos["olas_per"] = _grilla_json(ol, oo, per, 0); fechas["olas"] = t
+    if "viento" in mar:
+        wl, wo, u, v, t = mar["viento"]; datos["viento"] = _vec_json(wl, wo, u, v); fechas["viento"] = t
+    if "corr" in mar:
+        cl_, co, u, v, t = mar["corr"]; datos["corr"] = _vec_json(cl_, co, u, v); fechas["corr"] = t
+    if bati is not None:
+        bl, bo, bp = bati
+        capas_img["fondo"] = dict(archivo="capa_fondo.png", limites=_limites(bl, bo), fijo=True)
+        if bati_fina is not None:
+            fl, fo, fp = bati_fina
+            capas_img["fondo"]["archivo2"] = "capa_fondo_fino.png"
+            capas_img["fondo"]["limites2"] = _limites(fl, fo)
+
+    from matplotlib import colors
+    def degradado(cmap, n=9):
+        c = plt.get_cmap(cmap)
+        return ", ".join(colors.to_hex(c(i / (n - 1))) for i in range(n))
+
+    capas = dict(
+        imagenes=capas_img,
+        fechas=fechas or {},
+        leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado("turbo")),
+                  "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado("turbo")),
+                  "chl": dict(bajo="0.05 mg/m³", alto="5 mg/m³", grad=degradado("viridis")),
+                  "fondo": dict(bajo="20 000 ft", alto="0 ft", grad="#04122B, #0B3D7A, #1F7BB8, #58B9D8, #BDEBF2"),
+                  "olas": dict(bajo="0 ft", alto="12 ft", grad=degradado("YlGnBu"))},
+        cortes=cortes_fc if cortes_fc is not None else _cortes_filtrados(la, lo, grad),
+        marcas=[dict(m, etiqueta=ESTILO_MARCAS.get(m["tipo"], ("", "#DDDDDD", m["tipo"]))[2],
+                     color=ESTILO_MARCAS.get(m["tipo"], ("", "#DDDDDD", ""))[1]) for m in MARCAS],
+        zonas=[dict(nombre=n, esquinas=e) for n, e in ZONAS.items()],
+        puntos=[dict(nombre=n, lat=a, lon=b, radio=r) for n, a, b, r in PUNTOS],
+        puertos=[dict(nombre=n, lat=a, lon=b) for n, (a, b) in PUERTOS.items()],
+        zoom_inicial=[[ZOOM_SV[0], ZOOM_SV[2]], [ZOOM_SV[1], ZOOM_SV[3]]],
+        region=[[LAT_MIN, LON_MIN], [LAT_MAX, LON_MAX]],
+    )
+    with open(os.path.join(carpeta, "datos.json"), "w", encoding="utf-8") as fh:
+        json.dump(datos, fh, separators=(",", ":"))
+    with open(os.path.join(carpeta, "capas.json"), "w", encoding="utf-8") as fh:
+        json.dump(capas, fh, ensure_ascii=False, separators=(",", ":"))
+
+    import html as _h
+    pagina = PLANTILLA.replace("__TITULO__", _h.escape(titulo)).replace("__HORA__", _h.escape(hora)) \
+                      .replace("__REPORTE__", _h.escape(reporte)) \
+                      .replace("__VER__", datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d%H%M%S"))
+    with open(os.path.join(carpeta, "index.html"), "w", encoding="utf-8") as fh:
+        fh.write(pagina)
+
+
+PLANTILLA = r"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07131F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pelagia · __TITULO__</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+/* VOICE: instrumento de lancha, sobrio. IDEA: consola de plotter. PICTURE: el mapa a pantalla completa.
+   COLOUR: noche azul + cian; modo Sol en blanco y negro. TYPE: system, números tabulares. LAYOUT: mapa + franja + barra al pulgar + panel deslizable. */
+:root{color-scheme:dark;--bg:#07131F;--panel:#0F2232;--panel2:#16324A;--ink:#E6F1F5;--mute:#8FA9B8;--acc:#3DD6D0;--line:#24435A;
+  --sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+body.sol{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel2:#EEF2F4;--ink:#000;--mute:#333;--acc:#0A6E6A;--line:#888}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
+button,label.btn{font:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#mapa{flex:1;background:#14261F}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<div id="app">
+<style>
+.chip{position:absolute;z-index:500;top:calc(10px + var(--st));left:10px;background:rgba(7,19,31,.88);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
+body.sol .chip{background:#fff}
+.chip b{font-size:16px}.chip small{color:var(--mute);font-size:12px;white-space:nowrap}
+.chip{max-width:30vw}
+.solbtn{position:absolute;z-index:500;top:calc(10px + var(--st));right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
+body.sol .solbtn{background:#000;color:#fff}
+#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(10px + var(--st));background:rgba(7,19,31,.88);border-radius:10px;padding:6px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
+body.sol #leyenda{background:#fff;border:1px solid #888}
+#leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
+#leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
+</style>
+<div id="mapa" role="application" aria-label="Mapa de temperatura del mar"></div>
+<button class="chip" id="b_chip" aria-label="Abrir reporte"><b>Pelagia</b><small id="chip_f">__TITULO__</small></button>
+<button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
+<div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span></span></div></div>
+
+<style>
+#abajo{position:relative;z-index:600;background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--sb)}
+#lect{display:none;align-items:center;gap:8px;padding:8px 12px;background:var(--panel2);font-size:15px;font-variant-numeric:tabular-nums}
+#lect.on{display:flex}
+#lect span{flex:1;line-height:1.35}
+#lect button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
+#lect .wpb{background:var(--acc);color:#07131F;border-radius:10px;font-size:14px;font-weight:700;padding:0 10px}
+body.sol #lect .wpb{color:#fff}
+#inst{display:grid;grid-template-columns:1fr 1fr 2fr;border-bottom:1px solid var(--line)}
+#inst div{padding:6px 10px;border-right:1px solid var(--line)}
+#inst div:last-child{border-right:0}
+#inst small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#inst b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+#inst #i_wp{font-size:18px}
+body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
+#barra{display:grid;grid-template-columns:repeat(4,1fr)}
+#barra button{min-height:58px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#barra button:last-child{border-right:0}
+#barra button.on{color:var(--acc)}
+#barra svg{width:24px;height:24px}
+</style>
+<div id="abajo">
+<div id="lect" aria-live="polite"><span id="lect_t"></span><button class="wpb" id="lect_wp">+ WP</button><button id="lect_x" aria-label="Cerrar lectura">×</button></div>
+<div id="inst" aria-live="polite">
+<div><small>Nudos</small><b id="i_sog">--</b></div>
+<div><small>Rumbo</small><b id="i_cog">--</b></div>
+<div><small id="i_wpn">Waypoint</small><b id="i_wp">--</b></div>
+</div>
+<nav id="barra" aria-label="Controles">
+<button id="b_capas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Capas</button>
+<button id="b_centrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span id="t_centrar">Mi posición</span></button>
+<button id="b_wp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><path d="M12 7v6M9 10h6"/></svg>+ Waypoint</button>
+<button id="b_mas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Reporte</button>
+</nav>
+</div>
+
+<style>
+#velo{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35);display:none}
+#velo.on{display:block}
+.hoja{position:fixed;left:0;right:0;bottom:0;z-index:1000;max-height:82dvh;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;
+  border-top:1px solid var(--line);padding:6px 16px calc(20px + var(--sb));transform:translateY(105%);transition:transform .22s ease;max-width:760px;margin:0 auto}
+.hoja.on{transform:none}
+.asa{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-6px;background:var(--panel);padding:8px 0;z-index:1}
+.asa h2{margin:0;font-size:20px}
+.asa button{min-width:44px;min-height:44px;border:0;background:var(--panel2);color:var(--ink);border-radius:12px;font-size:22px;cursor:pointer}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0 14px}
+.seg button{min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font-size:16px;font-weight:600;cursor:pointer;padding:6px}
+.seg button small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.seg button.on{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+details.mas{border-top:1px solid var(--line);padding-top:6px}
+details.mas summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.tg{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid var(--line);font-size:16px}
+.tg input{width:24px;height:24px;accent-color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:15px;cursor:pointer}
+.btn.prim{background:var(--acc);border:0;color:#07131F;font-weight:700}
+body.sol .btn.prim{color:#fff}
+.fila{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.desde{background:var(--panel2);border-radius:12px;padding:12px 14px;margin:6px 0;font-size:16px;line-height:1.5}
+.desde b{font-size:17px}.desde .f{color:var(--mute);font-size:13px}
+pre{white-space:pre-wrap;font:15px/1.5 system-ui,sans-serif;background:var(--panel2);padding:12px 14px;border-radius:12px;margin:6px 0}
+h3{font-size:17px;margin:18px 0 6px}
+.wp{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wp input{font-size:16px;min-height:44px;width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.wp .dat{grid-column:1/-1;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.wp .acc{grid-column:1/-1;display:flex;gap:8px}
+.wp .acc .btn{flex:1}
+.imgs img{width:100%;border-radius:10px;margin:6px 0;background:#fff}
+.nota{color:var(--mute);font-size:13px}
+#aviso{background:#3a2a10;color:#FFD38A;padding:10px 12px;border-radius:10px;font-size:14px;display:none;margin:8px 0}
+body.sol #aviso{background:#FFF1C9;color:#000}
+</style>
+<div id="velo"></div>
+<section class="hoja" id="h_capas" aria-label="Capas" role="dialog">
+<div class="asa"><h2>Capas</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<p class="nota" style="margin:0">Fondo del mapa</p>
+<div class="seg" id="seg_base"></div>
+<h3>Encima</h3>
+<p class="nota" style="margin:0">Una segunda capa transparente sobre el fondo.</p>
+<div class="seg" id="seg_enc" style="grid-template-columns:repeat(3,1fr)"></div>
+<label class="tg" for="r_op"><span>Transparencia de la capa de encima</span><input id="r_op" type="range" min="15" max="90" value="50" style="width:45%"></label>
+<h3>Flechas</h3>
+<div id="tgs_flechas"></div>
+<h3>Puerto de salida</h3>
+<p class="nota" style="margin:0">Distancias y rumbos se miden desde aquí (o desde tu posición cuando el GPS está activo).</p>
+<div class="seg" id="seg_puerto" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
+<details class="mas"><summary>Más capas</summary><div id="tgs"></div></details>
+</section>
+<section class="hoja" id="h_rep" aria-label="Reporte y waypoints" role="dialog">
+<div class="asa"><h2>Reporte del __TITULO__</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<div id="aviso"></div>
+<div id="desde" class="desde"></div>
+<details><summary class="nota" style="min-height:44px;display:flex;align-items:center">Reporte técnico completo</summary><pre>__REPORTE__</pre></details>
+<p class="nota">Actualizado __HORA__</p>
+<h3>Navegación</h3>
+<div class="fila"><button class="btn" id="b_gps">Activar GPS</button><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
+<h3>Waypoints</h3>
+<p class="nota">«+ Waypoint» marca tu posición (o el centro del mapa). Toca un waypoint en el mapa para navegar o borrarlo. Se guardan en este teléfono.</p>
+<div id="l_wps"></div>
+<div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
+<button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
+<h3>Imágenes para compartir</h3>
+<div class="imgs"><img src="temperatura_sv.png?v=__VER__" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=__VER__" alt="Cortes" loading="lazy">
+<img src="clorofila.png?v=__VER__" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=__VER__" alt="Temperatura regional" loading="lazy"></div>
+<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML.
+Marcas náuticas: © colaboradores de OpenStreetMap / OpenSeaMap (ODbL). Ayuda para pescar: no usar como equipo de navegación.</p>
+</section>
+</div>
+<script src="lib/leaflet.js"></script>
+<script>
+{
+const VER = "__VER__";
+let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gm = (v, eje) => { const a = Math.abs(v); let g = Math.floor(a), m = (a - g) * 60;
+  if (m >= 59.995) { g += 1; m = 0; }
+  return g + "°" + m.toFixed(2).padStart(5, "0") + "'" + (eje === "lat" ? (v >= 0 ? "N" : "S") : (v < 0 ? "W" : "E")); };
+const R = Math.PI / 180, NM = 3440.065;
+const distRumbo = (a, b) => { const la1 = a.lat * R, la2 = b.lat * R, dlo = (b.lng - a.lng) * R;
+  const d = 2 * Math.asin(Math.sqrt(Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dlo / 2) ** 2)) * NM;
+  const br = (Math.atan2(Math.sin(dlo) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dlo)) / R + 360) % 360;
+  return [d, br]; };
+const destino = (p, br, nm) => { const d = nm / NM, b = br * R, la1 = p.lat * R, lo1 = p.lng * R;
+  const la2 = Math.asin(Math.sin(la1) * Math.cos(d) + Math.cos(la1) * Math.sin(d) * Math.cos(b));
+  const lo2 = lo1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la1), Math.cos(d) - Math.sin(la1) * Math.sin(la2));
+  return L.latLng(la2 / R, lo2 / R); };
+const guardar = (k, v) => { try { localStorage.setItem("pelagia_" + k, JSON.stringify(v)); } catch (e) {} };
+const leer = (k, d) => { try { const v = JSON.parse(localStorage.getItem("pelagia_" + k)); return v == null ? d : v; } catch (e) { return d; } };
+const pies = m => Math.round(m / 0.3048 / 10) * 10;
+const rumboTxt = g => ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][Math.round(((g % 360) + 360) % 360 / 45) % 8];
+function vec(gr, lat, lon) { if (!gr) return null; const i = Math.round((lat - gr.lat0) / gr.dlat), j = Math.round((lon - gr.lon0) / gr.dlon);
+  if (i < 0 || j < 0 || i >= gr.nlat || j >= gr.nlon) return null; const u = gr.u[i * gr.nlon + j], v = gr.v[i * gr.nlon + j];
+  return u == null || v == null ? null : {vel: Math.hypot(u, v), hacia: (Math.atan2(u, v) / R + 360) % 360}; }
+function valor(gr, lat, lon) {
+  if (!gr) return null;
+  const i = Math.round((lat - gr.lat0) / gr.dlat), j = Math.round((lon - gr.lon0) / gr.dlon);
+  if (i < 0 || j < 0 || i >= gr.nlat || j >= gr.nlon) return null;
+  return gr.v[i * gr.nlon + j];
+}
+
+// --- modo Sol ---
+const ponerSol = on => { document.body.classList.toggle("sol", on); $("b_sol").setAttribute("aria-pressed", on); $("b_sol").textContent = on ? "Noche" : "Sol"; guardar("sol", on); };
+ponerSol(leer("sol", false));
+$("b_sol").addEventListener("click", () => ponerSol(!document.body.classList.contains("sol")));
+
+// --- hojas deslizables ---
+const velo = $("velo");
+const abrir = id => { document.querySelectorAll(".hoja").forEach(h => h.classList.toggle("on", h.id === id)); velo.classList.add("on"); };
+const cerrar = () => { document.querySelectorAll(".hoja").forEach(h => h.classList.remove("on")); velo.classList.remove("on"); };
+velo.addEventListener("click", cerrar);
+document.querySelectorAll("[data-cierra]").forEach(b => b.addEventListener("click", cerrar));
+document.querySelectorAll(".hoja").forEach(h => { let y0 = null;
+  h.addEventListener("touchstart", e => { y0 = h.scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
+  h.addEventListener("touchend", e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) cerrar(); y0 = null; }, {passive: true}); });
+$("b_capas").addEventListener("click", () => abrir("h_capas"));
+$("b_mas").addEventListener("click", () => abrir("h_rep"));
+$("b_chip").addEventListener("click", () => abrir("h_rep"));
+
+const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoomControl: false, attributionControl: true});
+mapa.attributionControl.setPrefix(false);
+if (matchMedia("(pointer:fine)").matches) L.control.zoom({position: "topright"}).addTo(mapa);
+L.control.scale({imperial: false, position: "bottomright"}).addTo(mapa);
+
+const FIJO = "e1";   // version de los archivos fijos (costa, profundidades, relieve): se guardan en el telefono
+const fechaCorta = f => { if (!f) return "?"; const m = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"]; const p = f.split("-"); return (+p[2]) + " " + m[+p[1] - 1]; };
+Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json()), fetch("datos.json?v=" + VER, {cache: "no-store"}).then(r => r.json()),
+             fetch("costa.json?e=" + FIJO).then(r => r.json()).catch(() => ({}))]).then(([C, D, COSTA]) => {
+  C.tierra = COSTA.tierra; C.agua = COSTA.agua;
+  if (C.fechas) $("chip_f").textContent = "datos " + fechaCorta(C.fechas.sst);
+  // profundidades: se cargan solo cuando hacen falta (zoom cercano, capa Fondo o al tocar el mapa)
+  let PROF = null, cargandoProf = null;
+  const cargarProf = () => cargandoProf || (cargandoProf = fetch("prof.json?e=" + FIJO).then(r => r.json()).then(P => {
+    PROF = P; D.prof = P.prof; D.prof_fina = P.prof_fina; armarProf(P.contornos); refrescarLect(); return P; }).catch(() => null));
+  const todo = L.latLngBounds(C.region);
+  mapa.setMaxBounds(todo.pad(0.05));
+  mapa.setMinZoom(Math.max(4, mapa.getBoundsZoom(todo, false) - 0.25));
+  mapa.fitBounds(leer("vista", null) || C.zoom_inicial);
+  mapa.on("moveend", () => { const b = mapa.getBounds(); guardar("vista", [[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]); });
+  mapa.createPane("datos").style.zIndex = 350;
+  mapa.createPane("tierra").style.zIndex = 390;
+  if (C.tierra) L.geoJSON(C.tierra, {pane: "tierra", renderer: L.svg({pane: "tierra"}), interactive: false,
+    style: {color: "#B8C9BF", weight: 1, fillColor: "#14261F", fillOpacity: 1}}).addTo(mapa);
+
+  // --- capas base: botones grandes ---
+  const NOMBRES = {sst: ["Temperatura", "pase de la tarde"], nubes: ["Sin nubes", "promedio de temperatura"], chl: ["Clorofila", "color del agua"],
+    fondo: ["Fondo", "relieve y profundidad"], olas: ["Olas", "altura en pies, mediodía"]};
+  const base = {};
+  for (const k of Object.keys(C.imagenes)) {
+    const im = C.imagenes[k];
+    const sufijo = im.fijo ? "?e=" + FIJO : "?v=" + VER;
+    const capasIm = [L.imageOverlay(im.archivo + sufijo, im.limites, {pane: "datos"})];
+    if (im.archivo2) capasIm.push(L.imageOverlay(im.archivo2 + sufijo, im.limites2, {pane: "datos"}));
+    base[k] = capasIm.length > 1 ? L.layerGroup(capasIm) : capasIm[0];
+  }
+  let actual = base[leer("base", "sst")] ? leer("base", "sst") : "sst";
+  base[actual].addTo(mapa);
+  const pintaLey = () => { const l = C.leyendas[actual] || C.leyendas.sst; const d = $("leyenda");
+    d.querySelector(".barra").style.background = "linear-gradient(90deg," + l.grad + ")";
+    const s = d.querySelectorAll(".ext span"); s[0].textContent = l.bajo; s[1].textContent = l.alto; };
+  const seg = $("seg_base");
+  const pintaSeg = () => seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
+  for (const k of ["sst", "chl", "fondo", "olas", "nubes"]) { if (!base[k]) continue;
+    const b = document.createElement("button"); b.dataset.k = k; b.innerHTML = "<span></span><small></small>";
+    b.firstChild.textContent = NOMBRES[k][0]; b.lastChild.textContent = NOMBRES[k][1];
+    b.addEventListener("click", () => { mapa.removeLayer(base[actual]); actual = k; base[k].addTo(mapa); guardar("base", k); pintaLey(); pintaSeg(); if (k === "fondo") cargarProf(); refrescarLect(); cerrar(); });
+    seg.appendChild(b); }
+  pintaLey(); pintaSeg();
+  // ----- capa encima, con transparencia -----
+  const encima = {};
+  for (const k of Object.keys(C.imagenes)) { const im = C.imagenes[k], suf = im.fijo ? "?e=" + FIJO : "?v=" + VER;
+    const cs = [L.imageOverlay(im.archivo + suf, im.limites, {pane: "encima"})];
+    if (im.archivo2) cs.push(L.imageOverlay(im.archivo2 + suf, im.limites2, {pane: "encima"}));
+    encima[k] = cs; }
+  mapa.createPane("encima").style.zIndex = 360;
+  let encK = leer("encima", null), opac = leer("opac", 50);
+  $("r_op").value = opac;
+  const ponerEnc = () => { Object.values(encima).forEach(cs => cs.forEach(c => mapa.removeLayer(c)));
+    if (encK && encK !== actual && encima[encK]) encima[encK].forEach(c => c.setOpacity(opac / 100).addTo(mapa));
+    $("seg_enc").querySelectorAll("button").forEach(b => { const on = (b.dataset.k || null) === (encK && encK !== actual ? encK : null);
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); };
+  [["", "Nada"], ...["sst", "chl", "fondo", "olas", "nubes"].filter(k => base[k]).map(k => [k, NOMBRES[k][0]])].forEach(([k, n]) => {
+    const b = document.createElement("button"); b.dataset.k = k; b.textContent = n; b.style.minHeight = "48px";
+    b.addEventListener("click", () => { encK = k || null; guardar("encima", encK); if (encK === "fondo") cargarProf(); ponerEnc(); });
+    $("seg_enc").appendChild(b); });
+  $("r_op").addEventListener("input", e => { opac = +e.target.value; guardar("opac", opac); Object.values(encima).forEach(cs => cs.forEach(c => c.setOpacity(opac / 100))); });
+  seg.addEventListener("click", () => setTimeout(ponerEnc, 0));
+  ponerEnc();
+  const listaPuertos = C.puertos.concat(C.puntos.map(p => ({nombre: p.nombre, lat: p.lat, lon: p.lon})))
+    .filter((p, i, a) => a.findIndex(q => q.nombre === p.nombre) === i);
+  const elegido = leer("puerto", "La Libertad");
+  const pp0 = listaPuertos.find(p => p.nombre === elegido) || listaPuertos.find(p => p.nombre === "La Libertad") || listaPuertos[0];
+  if (pp0) LIB = {lat: pp0.lat, lon: pp0.lon, nombre: pp0.nombre};
+  const segP = $("seg_puerto");
+  const pintaP = () => segP.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.n === LIB.nombre); b.setAttribute("aria-pressed", b.dataset.n === LIB.nombre); });
+  listaPuertos.forEach(p => { const b = document.createElement("button"); b.dataset.n = p.nombre; b.textContent = p.nombre; b.style.minHeight = "48px";
+    b.addEventListener("click", () => { LIB = {lat: p.lat, lon: p.lon, nombre: p.nombre}; guardar("puerto", p.nombre); pintaP(); refrescarLect(); reporteDesde(); });
+    segP.appendChild(b); });
+  pintaP();
+
+  // --- capas extra ---
+  const sobre = {};
+  let etiqProf = L.layerGroup();
+  const capaProf = L.layerGroup();
+  sobre.prof = ["Líneas de profundidad", capaProf, true];
+  function armarProf(fc) {
+    if (!fc) return;
+    L.geoJSON(fc, {style: f => ({color: "#000", weight: f.properties.m >= 1000 ? 1 : 0.8, opacity: 0.7})})
+      .bindTooltip(l => pies(l.feature.properties.m) + " pies (" + Math.round(l.feature.properties.m) + " m)", {sticky: true}).addTo(capaProf);
+    fc.features.forEach(f => { const c = f.geometry.coordinates; if (c.length < 25) return;
+      for (const k of [Math.floor(c.length / 3), Math.floor(2 * c.length / 3)])
+        etiqProf.addLayer(L.marker([c[k][1], c[k][0]], {interactive: false, icon: L.divIcon({className: "prof", iconSize: null, html: pies(f.properties.m).toLocaleString("es") + " ft"})})); });
+    etiquetas();
+  }
+  sobre.cortes = ["Cortes de temperatura", L.geoJSON(C.cortes, {style: {color: "#fff", weight: 2}, interactive: false}), true];
+  sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fillOpacity: 0.12, interactive: false})
+      .bindTooltip(esc(z.nombre), {permanent: true, direction: "center", className: "zona"}))), true];
+  sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
+      .bindTooltip(esc(p.nombre), {permanent: true, direction: "right", offset: [10, 0], className: "punto"}))), true];
+  sobre.marcas = ["Marcas náuticas (OpenSeaMap)", L.layerGroup(C.marcas.map(m => L.circleMarker([m.lat, m.lon], {radius: 5, color: "#000", weight: 1, fillColor: m.color, fillOpacity: 1, interactive: false}))), false];
+  // ----- flechas (viento y corrientes) -----
+  const flechas = (g, escala, max, paso) => { const lin = [];
+    for (let i = 0; i < g.nlat; i += paso) for (let j = 0; j < g.nlon; j += paso) {
+      const u = g.u[i * g.nlon + j], v = g.v[i * g.nlon + j]; if (u == null || v == null) continue;
+      const vel = Math.hypot(u, v); if (vel < 0.05) continue;
+      const lat = g.lat0 + i * g.dlat, lon = g.lon0 + j * g.dlon, k = escala * Math.min(vel, max) / max / vel, c = Math.cos(lat * R);
+      const la2 = lat + v * k, lo2 = lon + u * k / c, ang = Math.atan2(v, u), h = escala * 0.28;
+      lin.push([[lat, lon], [la2, lo2]]);
+      for (const s of [0.5, -0.5]) { const b = ang + Math.PI + s; lin.push([[la2, lo2], [la2 + h * Math.sin(b), lo2 + h * Math.cos(b) / c]]); }
+    } return lin; };
+  const FL = {};
+  if (D.viento) FL.viento = ["Viento (mediodía)", L.layerGroup([L.polyline(flechas(D.viento, 0.32, 25, 1), {color: "#000", weight: 4, opacity: 0.5, interactive: false}),
+    L.polyline(flechas(D.viento, 0.32, 25, 1), {color: "#fff", weight: 2, interactive: false})])];
+  if (D.corr) FL.corr = ["Corrientes", L.layerGroup([L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#000", weight: 3.5, opacity: 0.5, interactive: false}),
+    L.polyline(flechas(D.corr, 0.2, 2, 1), {color: "#FFD23F", weight: 1.8, interactive: false})])];
+  const estF = leer("flechas", {});
+  if (!Object.keys(FL).length) $("tgs_flechas").innerHTML = '<p class="nota">Viento y corrientes todavía no están disponibles en este reporte.</p>';
+  for (const [k, [nom, capa]] of Object.entries(FL)) {
+    if (estF[k]) capa.addTo(mapa);
+    const lab = document.createElement("label"); lab.className = "tg"; lab.innerHTML = "<span></span><input type='checkbox'>";
+    lab.firstChild.textContent = nom; const inp = lab.querySelector("input"); inp.checked = !!estF[k];
+    inp.addEventListener("change", () => { inp.checked ? capa.addTo(mapa) : mapa.removeLayer(capa); estF[k] = inp.checked; guardar("flechas", estF); });
+    $("tgs_flechas").appendChild(lab); }
+  const puertosLbl = L.layerGroup(), puertosPt = L.layerGroup();
+  C.puertos.forEach(p => { puertosPt.addLayer(L.circleMarker([p.lat, p.lon], {radius: 5, color: "#fff", weight: 2, fillColor: "#e33", fillOpacity: 1, interactive: false}));
+    puertosLbl.addLayer(L.marker([p.lat, p.lon], {interactive: false, icon: L.divIcon({className: "pto", iconSize: null, html: esc(p.nombre)})})); });
+  sobre.puertos = ["Puertos", puertosPt, true];
+  const estado = leer("sobre", {});
+  const tgs = $("tgs");
+  for (const [k, [nom, capa, def]] of Object.entries(sobre)) {
+    const on = estado[k] == null ? def : estado[k];
+    if (on) capa.addTo(mapa);
+    const lab = document.createElement("label"); lab.className = "tg"; lab.innerHTML = "<span></span><input type='checkbox'>";
+    lab.firstChild.textContent = nom; const inp = lab.querySelector("input"); inp.checked = on;
+    inp.addEventListener("change", () => { inp.checked ? capa.addTo(mapa) : mapa.removeLayer(capa); estado[k] = inp.checked; guardar("sobre", estado); etiquetas(); });
+    tgs.appendChild(lab);
+  }
+  const etiquetas = () => { const z = mapa.getZoom();
+    if (z >= 8 && !PROF) cargarProf();
+    (z >= 9.5 && mapa.hasLayer(capaProf)) ? etiqProf.addTo(mapa) : etiqProf.remove();
+    (z >= 7.5 && mapa.hasLayer(puertosPt)) ? puertosLbl.addTo(mapa) : puertosLbl.remove(); };
+  mapa.on("zoomend", etiquetas); etiquetas();
+  mapa.attributionControl.addAttribution("NOAA · Copernicus · © OpenStreetMap/OpenSeaMap");
+
+  // --- lectura al tocar (sin burbuja) ---
+  let lectLL = null;
+  const mira = L.circleMarker([0, 0], {radius: 9, color: "#fff", weight: 3, fill: false, interactive: false});
+  const textoPunto = ll => {
+    const t = valor(D[actual === "nubes" ? "nubes" : "sst"], ll.lat, ll.lng), c = valor(D.chl, ll.lat, ll.lng);
+    let p = valor(D.prof_fina, ll.lat, ll.lng); if (p == null) p = valor(D.prof, ll.lat, ll.lng);
+    const [d, br] = distRumbo(pos || L.latLng(LIB.lat, LIB.lon), ll);
+    const partes = [];
+    partes.push(t == null ? "sin dato" : t.toFixed(1) + " °F");
+    if (c != null) partes.push(c < 0.15 ? "agua azul" : c < 0.4 ? "verde-azul" : "agua verde");
+    if (p != null && p > 0) partes.push(pies(p).toLocaleString("es") + " ft");
+    const w = vec(D.viento, ll.lat, ll.lng), cr = vec(D.corr, ll.lat, ll.lng), ol = valor(D.olas, ll.lat, ll.lng);
+    const extra = [];
+    if (w) extra.push("viento " + w.vel.toFixed(0) + " kn del " + rumboTxt(w.hacia + 180));
+    if (ol != null) extra.push("olas " + ol.toFixed(1) + " ft");
+    if (cr) extra.push("corriente " + cr.vel.toFixed(1) + " kn al " + rumboTxt(cr.hacia));
+    return "<b>" + partes.join(" · ") + "</b><br>" + gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + d.toFixed(1) + " mn " + br.toFixed(0) + "° " +
+      (pos ? "de tu posición" : "de " + esc(LIB.nombre)) + (extra.length ? "<br>" + extra.join(" · ") : "");
+  };
+  const refrescarLect = () => { if (lectLL) $("lect_t").innerHTML = textoPunto(lectLL); };
+  mapa.on("click", e => { lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
+  $("lect_x").addEventListener("click", () => { lectLL = null; mira.remove(); $("lect").classList.remove("on"); });
+  $("lect_wp").addEventListener("click", () => { if (lectLL) agregarWp(lectLL); $("lect_x").click(); });
+
+  // --- GPS y navegación ---
+  let wps = leer("wps", []), activo = leer("activo", null), pos = null, ultima = null, sog = null, cog = null, seguir = true, watchId = null, simT = null, wake = null;
+  const rastro = L.polyline([], {color: "#3DD6D0", weight: 3, opacity: 0.9, interactive: false}).addTo(mapa);
+  const linea = L.polyline([], {color: "#FF2D95", weight: 3, dashArray: "8 8", interactive: false}).addTo(mapa);
+  const capaWps = L.layerGroup().addTo(mapa);
+  const barcoIcono = rot => L.divIcon({className: "", iconSize: [34, 34], iconAnchor: [17, 17],
+    html: '<svg viewBox="0 0 28 28" width="34" height="34" style="transform:rotate(' + (rot || 0) + 'deg)" aria-hidden="true"><path d="M14 2 L22 24 L14 19 L6 24 Z" fill="#FF2D95" stroke="#fff" stroke-width="2"/></svg>'});
+  const barco = L.marker([0, 0], {icon: barcoIcono(0), interactive: false, zIndexOffset: 1000});
+  const wpIcono = act => L.divIcon({className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+    html: '<svg viewBox="0 0 18 18" width="26" height="26" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="' + (act ? "#FF2D95" : "#fff") + '" stroke="#000" stroke-width="2"/><circle cx="9" cy="9" r="2" fill="#000"/></svg>'});
+  const aviso = t => { const a = $("aviso"); a.textContent = t; a.style.display = t ? "block" : "none"; };
+  function guardarWps() { guardar("wps", wps); guardar("activo", activo); }
+  function borrarWp(i) { wps.splice(i, 1); if (activo === i) activo = null; else if (activo > i) activo--; guardarWps(); pintarWps(); actualizar(); }
+  function irA(i) { activo = i; guardarWps(); pintarWps(); actualizar(); }
+  function agregarWp(ll) { wps.push({nombre: "WP " + (wps.length + 1), lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5)}); guardarWps(); pintarWps();
+    $("msg_wp").textContent = "Waypoint guardado"; }
+  function menuWp(i) {
+    const w = wps[i], div = document.createElement("div");
+    div.innerHTML = '<b></b><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar</button></div>';
+    div.querySelector("b").textContent = w.nombre;
+    const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
+    div.querySelector("div").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
+    const bs = div.querySelectorAll("button"); bs[0].textContent = activo === i ? "Dejar de navegar" : "Navegar aquí";
+    const pp = L.popup({closeButton: true}).setLatLng([w.lat, w.lon]).setContent(div).openOn(mapa);
+    bs[0].addEventListener("click", () => { irA(activo === i ? null : i); mapa.closePopup(pp); });
+    bs[1].addEventListener("click", () => { borrarWp(i); mapa.closePopup(pp); });
+  }
+  function pintarWps() {
+    capaWps.clearLayers();
+    wps.forEach((w, i) => L.marker([w.lat, w.lon], {icon: wpIcono(activo === i)}).bindTooltip(esc(w.nombre), {permanent: true, direction: "right", offset: [12, 0]})
+      .on("click", ev => { L.DomEvent.stopPropagation(ev); menuWp(i); }).addTo(capaWps));
+    const cont = $("l_wps"); cont.innerHTML = "";
+    if (!wps.length) { cont.innerHTML = '<p class="nota">Sin waypoints todavía.</p>'; return; }
+    wps.forEach((w, i) => {
+      const el = document.createElement("div"); el.className = "wp";
+      el.innerHTML = '<input type="text" aria-label="Nombre del waypoint"><span></span><div class="dat"></div><div class="acc"><button class="btn"></button><button class="btn">Borrar</button></div>';
+      const inp = el.querySelector("input"); inp.value = w.nombre;
+      inp.addEventListener("change", () => { w.nombre = inp.value.trim() || w.nombre; guardarWps(); pintarWps(); });
+      const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
+      el.querySelector(".dat").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
+      const [bIr, bBo] = el.querySelectorAll(".acc button");
+      bIr.textContent = activo === i ? "Dejar de navegar" : "Navegar"; if (activo !== i) bIr.classList.add("prim");
+      bIr.addEventListener("click", () => { irA(activo === i ? null : i); if (activo === i) cerrar(); });
+      bBo.addEventListener("click", () => borrarWp(i));
+      cont.appendChild(el);
+    });
+  }
+  function actualizar() {
+    $("i_sog").textContent = sog == null ? "--" : sog.toFixed(1);
+    $("i_cog").textContent = cog == null ? "--" : cog.toFixed(0) + "°";
+    const w = activo != null ? wps[activo] : null;
+    if (w && pos) {
+      const [d, br] = distRumbo(pos, L.latLng(w.lat, w.lon)), eta = sog && sog > 0.5 ? d / sog : null;
+      $("i_wpn").textContent = w.nombre;
+      $("i_wp").textContent = d.toFixed(1) + " mn " + br.toFixed(0) + "°" + (eta == null ? "" : " · " + (eta >= 1 ? Math.floor(eta) + "h" : "") + Math.round((eta % 1) * 60) + "m");
+      linea.setLatLngs([pos, [w.lat, w.lon]]);
+    } else { $("i_wpn").textContent = w ? w.nombre : "Waypoint"; $("i_wp").textContent = w ? "sin posición" : "--"; linea.setLatLngs([]); }
+    $("b_gps").textContent = watchId == null ? "Activar GPS" : "Apagar GPS";
+    $("t_centrar").textContent = pos ? (seguir ? "Siguiendo" : "Centrar") : "Mi posición";
+    $("b_centrar").classList.toggle("on", !!pos && seguir);
+  }
+  function nuevaPos(ll, velKn, rumboGr) {
+    const ahora = Date.now();
+    if (ultima && (velKn == null || rumboGr == null)) {
+      const [d, br] = distRumbo(ultima.ll, ll), h = (ahora - ultima.t) / 3600000;
+      if (d > 0.005 && h > 0 && d / h < 80) { if (velKn == null) velKn = d / h; if (rumboGr == null) rumboGr = br; }
+    }
+    pos = ll; if (velKn != null) sog = velKn; if (rumboGr != null) cog = rumboGr; ultima = {ll, t: ahora};
+    if (!mapa.hasLayer(barco)) barco.addTo(mapa);
+    barco.setLatLng(ll).setIcon(barcoIcono(cog || 0));
+    rastro.addLatLng(ll);
+    if (seguir) mapa.panTo(ll, {animate: false});
+    actualizar(); refrescarLect();
+  }
+  async function mantenerPantalla(on) { try { if (on && "wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); else if (!on && wake) { await wake.release(); wake = null; } } catch (e) {} }
+  function gpsOn() {
+    if (!("geolocation" in navigator)) { aviso("Este teléfono no da GPS a la página. Toca el mapa y usa «+ WP», o prueba «Simular viaje»."); abrir("h_rep"); return; }
+    try {
+      watchId = navigator.geolocation.watchPosition(p => { aviso("");
+        nuevaPos(L.latLng(p.coords.latitude, p.coords.longitude), p.coords.speed == null ? null : p.coords.speed * 1.94384,
+          p.coords.heading == null || isNaN(p.coords.heading) ? null : p.coords.heading); },
+        e => { if (e.code === 1) { aviso("GPS bloqueado aquí. Dentro de claude.ai el visor no da acceso al GPS: abre Pelagia desde su sitio propio, o usa «Simular viaje»."); gpsOff(); abrir("h_rep"); }
+               else aviso("Buscando señal GPS…"); },
+        {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
+      seguir = true; mantenerPantalla(true);
+    } catch (e) { aviso("GPS bloqueado en este visor. Usa «Simular viaje»."); abrir("h_rep"); }
+    actualizar();
+  }
+  function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; mantenerPantalla(false); actualizar(); }
+  function simular() {
+    if (simT) { clearInterval(simT); simT = null; $("b_sim").textContent = "Simular viaje"; return; }
+    if (!pos) nuevaPos(L.latLng(LIB.lat - 0.05, LIB.lon), 0, 180);
+    $("b_sim").textContent = "Parar simulación"; seguir = true; cerrar();
+    simT = setInterval(() => {
+      let br = cog == null ? 180 : cog;
+      if (activo != null && wps[activo]) { const [d, b] = distRumbo(pos, L.latLng(wps[activo].lat, wps[activo].lon)); br = b; if (d < 0.2) { simular(); return; } }
+      ultima = null; nuevaPos(destino(pos, br, 22 * 30 / 3600), 22, br);
+    }, 1000);
+  }
+  $("b_centrar").addEventListener("click", () => {
+    if (!pos) { gpsOn(); return; }
+    seguir = !seguir || true; mapa.setView(pos, Math.max(mapa.getZoom(), 10)); actualizar(); });
+  mapa.on("dragstart", () => { if (seguir) { seguir = false; actualizar(); } });
+  $("b_wp").addEventListener("click", () => agregarWp(pos || mapa.getCenter()));
+  $("b_gps").addEventListener("click", () => { watchId == null ? gpsOn() : gpsOff(); cerrar(); });
+  $("b_sim").addEventListener("click", simular);
+  $("b_parar").addEventListener("click", () => irA(null));
+  $("b_rastro").addEventListener("click", () => rastro.setLatLngs([]));
+  mapa.on("contextmenu", e => { agregarWp(e.latlng); });
+  $("f_gpx").addEventListener("change", ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    f.text().then(txt => {
+      const xml = new DOMParser().parseFromString(txt, "application/xml"); let n = 0;
+      xml.querySelectorAll("wpt").forEach(w => { const la = parseFloat(w.getAttribute("lat")), lo = parseFloat(w.getAttribute("lon"));
+        if (isFinite(la) && isFinite(lo)) { const nm = w.querySelector("name"); wps.push({nombre: nm ? nm.textContent.trim() : "WP " + (wps.length + 1), lat: la, lon: lo}); n++; } });
+      guardarWps(); pintarWps(); $("msg_wp").textContent = n + " waypoints importados";
+    }).catch(() => { $("msg_wp").textContent = "No se pudo leer el archivo"; });
+  });
+  $("b_copiagpx").addEventListener("click", () => {
+    const x = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+    const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Pelagia" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+      wps.map(w => '  <wpt lat="' + w.lat + '" lon="' + w.lon + '"><name>' + x(w.nombre) + '</name></wpt>').join("\n") + "\n</gpx>\n";
+    navigator.clipboard.writeText(gpx).then(() => { $("msg_wp").textContent = "GPX copiado"; }, () => { $("msg_wp").textContent = "No se pudo copiar"; });
+  });
+  // ----- reporte desde el puerto escogido (o tu posición) -----
+  const clase = c => c == null ? "sin dato" : c < 0.15 ? "agua azul" : c < 0.4 ? "verde-azul" : "agua verde";
+  function reporteDesde() {
+    const o = pos || L.latLng(LIB.lat, LIB.lon), nombre = pos ? "tu posición" : LIB.nombre;
+    let mejor = null;
+    (C.cortes.features || []).forEach(f => f.geometry.coordinates.forEach(([x, y]) => {
+      const [d, br] = distRumbo(o, L.latLng(y, x)); if (!mejor || d < mejor.d) mejor = {d, br, lat: y, lon: x}; }));
+    let azul = null; const g = D.chl;
+    for (let i = 0; i < g.nlat; i++) for (let j = 0; j < g.nlon; j++) { const v = g.v[i * g.nlon + j]; if (v == null || v >= 0.15) continue;
+      const ll = L.latLng(g.lat0 + i * g.dlat, g.lon0 + j * g.dlon), [d, br] = distRumbo(o, ll); if (!azul || d < azul.d) azul = {d, br}; }
+    const tAqui = valor(D.sst, o.lat, o.lng);
+    const el = $("desde"); el.innerHTML = "";
+    const add = (h, t) => { const e = document.createElement(h); e.textContent = t; el.appendChild(e); return e; };
+    add("b", "Desde " + nombre);
+    if (mejor && mejor.d <= 120) {
+      const t = valor(D.sst, mejor.lat, mejor.lon), c = valor(D.chl, mejor.lat, mejor.lon);
+      add("div", "Corte más cercano: " + mejor.d.toFixed(0) + " mn al " + mejor.br.toFixed(0) + "°" + (t == null ? "" : ", " + t.toFixed(1) + " °F") + ", " + clase(c) + ".");
+    } else add("div", "Hoy no hay cortes marcados a menos de 120 mn.");
+    add("div", azul ? "Agua azul más cercana: " + azul.d.toFixed(0) + " mn al " + azul.br.toFixed(0) + "°." : "No se ve agua azul en el área (puede haber nubes).");
+    if (tAqui != null) add("div", "Temperatura frente a " + (pos ? "ti" : nombre) + ": " + tAqui.toFixed(1) + " °F.");
+    const off = L.latLng(o.lat - 0.15, o.lng);   // un poco mar adentro
+    const w = vec(D.viento, off.lat, off.lng), ol = valor(D.olas, off.lat, off.lng), per = valor(D.olas_per, off.lat, off.lng);
+    if (w || ol != null) add("div", "Mediodía: " + (w ? "viento " + w.vel.toFixed(0) + " nudos del " + rumboTxt(w.hacia + 180) : "") +
+      (w && ol != null ? " · " : "") + (ol != null ? "olas " + ol.toFixed(1) + " ft" + (per != null ? " cada " + per.toFixed(0) + " s" : "") : "") + ".");
+    add("div", "Temperatura del " + fechaCorta(C.fechas && C.fechas.sst) + " · clorofila del " + fechaCorta(C.fechas && C.fechas.chl) + " (NOAA publica con 1 a 3 días de atraso)" + (C.fechas && C.fechas.viento ? " · viento y olas: pronóstico para hoy" : "") + ".").className = "f";
+  }
+  reporteDesde();
+  $("b_mas").addEventListener("click", reporteDesde); $("b_chip").addEventListener("click", reporteDesde);
+  pintarWps(); actualizar();
+}).catch(err => { $("mapa").textContent = "No se pudo cargar el mapa: " + err; });
+
+// --- instalar como app y uso sin señal (solo en el sitio propio; claude.ai no lo permite) ---
+try { if ("serviceWorker" in navigator && !/claude\.ai|claudeusercontent/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+}
+</script>
+<style>
+.leaflet-container{font:13px/1.4 system-ui,sans-serif;background:#14261F}
+.leaflet-top.leaflet-right{top:calc(62px + var(--st))}
+.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:12px!important;overflow:hidden;box-shadow:none!important;margin-right:10px!important}
+.leaflet-control-zoom a{display:flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;line-height:1!important;font-size:24px!important;
+  background:rgba(7,19,31,.88)!important;color:#E6F1F5!important;border:0!important;border-radius:0!important}
+.leaflet-control-zoom a+a{border-top:1px solid var(--line)!important}
+body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink)}
+.leaflet-popup-content{margin:12px 14px;font-size:15px}
+.leaflet-tooltip{background:rgba(7,19,31,.85);color:#E6F1F5;border:0;box-shadow:none;font-size:13px}
+.leaflet-tooltip.zona{color:#FFB347;font-weight:600}
+.leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
+body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
+.leaflet-control-attribution{background:rgba(7,19,31,.7)!important;color:#8FA9B8!important;font-size:10px}
+.leaflet-control-attribution a{color:#3DD6D0}
+.leaflet-control-scale-line{background:rgba(255,255,255,.8)}
+.prof{color:#0b1b14;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff;transform:translate(-50%,-50%)}
+.pto{color:#fff;font-size:12px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;transform:translate(8px,-50%)}
+body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}
+.diamante{width:16px;height:16px;background:#FFE600;border:2px solid #000;transform:rotate(45deg)}
+</style>
+</body></html>
+"""
+
+
+def main():
+    es_demo = "--demo" in sys.argv
+    print("Pelagia -", "DEMO (datos simulados)" if es_demo else "NOAA en vivo")
+    sst_nubes = None
+    NUBES[0] = None
+    if es_demo:
+        (la, lo, sst, f_sst), (la2, lo2, chl, f_chl) = demo()
+        bati = None
+        fuente_sst = "simulado"
+    else:
+        try:
+            la, lo, sst, f_sst = bajar(SST)
+            fuente_sst = "pase de la tarde (NOAA ACSPO)"
+        except Exception as e:
+            print("  aviso: servidor principal de NOAA sin respuesta, uso el respaldo (MUR):", e)
+            la, lo, sst, f_sst = bajar(SST_RESPALDO)
+            fuente_sst = "promedio sin nubes (MUR, respaldo)"
+        try:
+            sst_nubes = bajar(SST_SIN_NUBES)
+        except Exception as e:
+            print("  aviso: no se pudo bajar MUR:", e)
+        nubes = None
+        if sst_nubes:   # mar segun MUR (sin nubes): lo que falta en el pase de la tarde sobre el mar son nubes
+            mi = np.abs(sst_nubes[0][None, :] - la[:, None]).argmin(1)
+            mj = np.abs(sst_nubes[1][None, :] - lo[:, None]).argmin(1)
+            mar = ~np.isnan(sst_nubes[2][np.ix_(mi, mj)])
+            nubes = mar & np.isnan(sst)
+            frac = nubes.sum() / max(mar.sum(), 1)
+            print(f"  nubes sobre el mar en el pase de la tarde: {frac:.0%}")
+            if frac > 0.6:
+                print("  demasiadas nubes, uso MUR sin nubes")
+                la, lo, sst, f_sst = sst_nubes
+                fuente_sst = "promedio sin nubes (MUR)"; nubes = None
+        NUBES[0] = nubes
+        partes = []
+        for c in CHL:
+            try:
+                partes.append(bajar(c))
+            except Exception as e:
+                print("  aviso: sin", c["ds"], e)
+        if not partes:
+            print("  uso clorofila de respaldo (NOAA-20 VIIRS)")
+            partes = [bajar(CHL_RESPALDO)]
+        la2, lo2 = partes[0][0], partes[0][1]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            chl = np.nanmean(np.stack([p[2] for p in partes]), axis=0)
+        f_chl = max(p[3] for p in partes)
+        global MARCAS
+        try:
+            MARCAS = [m for m in bajar_marcas() if m["tipo"] not in ("gate", "bridge", "lock_basin")]
+            print(f"  {len(MARCAS)} marcas nauticas")
+        except Exception as e:
+            print("  aviso: sin marcas de OpenSeaMap:", e)
+        bati_fina = None
+        try:
+            bati_fina = bajar_batimetria_fina()
+        except Exception as e:
+            print("  aviso: sin batimetria fina:", e)
+        try:
+            bati = bajar_batimetria()
+        except Exception as e:
+            print("  aviso: sin batimetria:", e); bati = None
+
+    mar = {} if es_demo else bajar_mar_y_viento()
+    salida = "--salida" in sys.argv and sys.argv[sys.argv.index("--salida") + 1]
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "salida")
+    carpeta = salida or os.path.join(base, f_sst + ("-demo" if es_demo else ""))
+    os.makedirs(carpeta, exist_ok=True)
+    fuente = "DATOS SIMULADOS" if es_demo else "NOAA CoastWatch"
+
+    # quitar de la clorofila lo que es tierra en la temperatura (lagos, esteros)
+    ii = np.abs(la[:, None] - la2[None, :]).argmin(0)
+    jj = np.abs(lo[:, None] - lo2[None, :]).argmin(0)
+    chl = np.where(np.isnan(sst[np.ix_(ii, jj)]), np.nan, chl)
+
+    grad, (blat, blon, btemp, bgrad) = detectar_cortes(la, lo, sst)
+    sst_f = a_f(sst)
+    # escala de color ajustada a la zona de El Salvador y Guatemala (como Terrafin por region),
+    # en pasos de medio grado para que se noten los cortes; fuera de esa zona los colores se saturan
+    zona = (la[:, None] >= ZOOM_SV[0] - 0.5) & (la[:, None] <= ZOOM_SV[1] + 0.5) & (lo[None, :] >= ZOOM_SV[2] - 1.5) & (lo[None, :] <= ZOOM_SV[3] + 0.5)
+    vals = sst_f[zona & ~np.isnan(sst_f)]
+    if vals.size < 50:
+        vals = sst_f[~np.isnan(sst_f)]
+    fmin, fmax = math.floor(np.percentile(vals, 2) * 2) / 2, math.ceil(np.percentile(vals, 98) * 2) / 2
+    if fmax - fmin < 3:   # minimo 3 °F de rango para no exagerar diferencias minimas
+        c = (fmin + fmax) / 2; fmin, fmax = math.floor((c - 1.5) * 2) / 2, math.ceil((c + 1.5) * 2) / 2
+
+    cortes_fc = _cortes_filtrados(la, lo, grad)
+    print(f"  {len(cortes_fc['features'])} cortes de temperatura")
+    print("  generando mapas ...")
+    bati_sv = (bati_fina if (not es_demo and bati_fina is not None) else bati)
+    mapa(la, lo, sst_f, f"El Salvador · temperatura (°F) · {f_sst} · {fuente_sst}",
+         os.path.join(carpeta, "temperatura_sv.png"), "turbo", "°F", bati=bati_sv, zoom=ZOOM_SV, vmin=fmin, vmax=fmax,
+         cortes_fc=cortes_fc)
+    mapa(la, lo, sst_f, f"Cortes detectados (°F) · {f_sst} · {fuente}",
+         os.path.join(carpeta, "cortes.png"), "turbo", "°F", bati=bati, vmin=fmin, vmax=fmax, cortes_fc=cortes_fc)
+    mapa(la, lo, sst_f, f"Pacífico de Centroamérica · temperatura (°F) · {f_sst}",
+         os.path.join(carpeta, "temperatura.png"), "turbo", "°F", bati=bati, vmin=fmin, vmax=fmax)
+    mapa(la2, lo2, chl, f"Clorofila (mg/m³), promedio 5 días al {f_chl} · {fuente}",
+         os.path.join(carpeta, "clorofila.png"), "viridis", "mg/m³", norm=LogNorm(0.05, 5), bati=bati)
+    extra = ""
+    if sst_nubes and fuente_sst.startswith("pase"):
+        ln, lon_n, gn, fn = sst_nubes
+        mapa(ln, lon_n, a_f(gn), f"El Salvador · promedio sin nubes MUR (°F) · {fn}",
+             os.path.join(carpeta, "sin_nubes_sv.png"), "turbo", "°F", bati=bati, zoom=ZOOM_SV, vmin=fmin, vmax=fmax)
+        extra = '<h2>Promedio sin nubes (MUR)</h2><img src="sin_nubes_sv.png" alt="Temperatura sin nubes El Salvador">'
+
+    nm, rumbo = distancia_rumbo(PUERTOS["La Libertad"], (blat, blon))
+    ci = np.abs(la2 - blat).argmin(); cj = np.abs(lo2 - blon).argmin()
+    chl_pt = chl[ci, cj]
+    agua = "sin dato (nubes)" if np.isnan(chl_pt) else ("agua azul limpia" if chl_pt < 0.15 else ("agua verde-azul" if chl_pt < 0.4 else "agua verde"))
+    rmin, rmax = np.nanpercentile(sst, 2), np.nanpercentile(sst, 98)
+    reporte = (
+        f"PELAGIA - Reporte del {f_sst} ({fuente}, {fuente_sst})\n\n"
+        f"Corte de temperatura más fuerte a menos de {RADIO_NM} mn de La Libertad: {gms(blat, 'lat')} {gms(blon, 'lon')}\n"
+        f"  {nm:.0f} millas náuticas al {rumbo} de La Libertad\n"
+        f"  Temperatura en el corte: {a_f(btemp):.1f} °F / {btemp:.1f} °C  (cambio de {bgrad:.2f} °C por km)\n"
+        f"  Clorofila: {'' if np.isnan(chl_pt) else f'{chl_pt:.2f} mg/m³ - '}{agua}\n\n"
+        f"Rango de temperatura en la zona: {a_f(rmin):.1f} a {a_f(rmax):.1f} °F ({rmin:.1f} a {rmax:.1f} °C)\n"
+    )
+    with open(os.path.join(carpeta, "reporte.txt"), "w", encoding="utf-8") as fh:
+        fh.write(reporte)
+    hora = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    generar_interactivo(carpeta, (la, lo, sst),
+                        (sst_nubes[0], sst_nubes[1], sst_nubes[2]) if (sst_nubes and fuente_sst.startswith("pase")) else None,
+                        (la2, lo2, chl), bati, grad, fmin, fmax, reporte, f_sst, hora, fuente_sst,
+                        bati_fina=None if es_demo else bati_fina, cortes_fc=cortes_fc,
+                        fechas={"sst": f_sst, "chl": f_chl}, mar=mar)
+    if "--estaticos" in sys.argv and bati is not None:
+        print("  generando archivos fijos (costa, profundidades, relieve) ...")
+        generar_estaticos(carpeta, bati, None if es_demo else bati_fina)
+    print()
+    print(reporte)
+    print("Listo:", carpeta)
+
+
+if __name__ == "__main__":
+    main()

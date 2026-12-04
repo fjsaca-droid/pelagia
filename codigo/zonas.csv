@@ -1,0 +1,7 @@
+# Zonas (polígonos) de Pelagia. Cada fila es una esquina; las filas con el mismo nombre forman una zona, en orden.
+# lat y lon aceptan 12.51 / -89.17  o  12°30.848'N / 89°10.164'W
+nombre,lat,lon
+Ammunition Dumping Ground,12°30.848'N,89°10.164'W
+Ammunition Dumping Ground,12°20.597'N,88°30.592'W
+Ammunition Dumping Ground,12°11.066'N,88°30.526'W
+Ammunition Dumping Ground,12°21.126'N,89°10.098'W

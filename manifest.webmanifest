@@ -1,0 +1,23 @@
+{
+ "name": "Pelagia",
+ "short_name": "Pelagia",
+ "description": "Cartas satelitales de pesca del Pacífico de Centroamérica",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#07131F",
+ "theme_color": "#07131F",
+ "lang": "es",
+ "icons": [
+  {
+   "src": "icono-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icono-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+# Puntos de referencia de Pelagia. Una línea por punto.
+# lat y lon aceptan 13.58 / -89.87  o  13°35'N / 89°52'W
+# radio_nm: 0 = solo el punto; mayor que 0 = dibuja una zona circular de ese radio en millas náuticas
+nombre,lat,lon,radio_nm
+Marlin Point,12°53.532'N,89°18.490'W,0

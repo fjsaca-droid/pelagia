@@ -1,0 +1,27 @@
+name: Reporte diario Pelagia
+on:
+  schedule:
+    - cron: "37 10 * * *"   # 4:37 am hora de El Salvador
+  workflow_dispatch: {}      # tambien se puede correr a mano desde la pestana Actions
+permissions:
+  contents: write
+concurrency: reporte
+jobs:
+  reporte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy matplotlib
+      - name: Generar reporte (datos de NOAA)
+        run: python codigo/pelagia.py --salida .
+      - name: Guardar y publicar
+        run: |
+          git config user.name "Pelagia"
+          git config user.email "pelagia@users.noreply.github.com"
+          git add -A
+          git commit -m "Reporte $(date -u +%Y-%m-%d)" || echo "sin cambios"
+          git push
