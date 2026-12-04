@@ -771,9 +771,9 @@ PLANTILLA = r"""<!doctype html>
   --sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 body.sol{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel2:#EEF2F4;--ink:#000;--mute:#333;--acc:#0A6E6A;--line:#888}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:var(--panel);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
 button,label.btn{font:inherit}
-#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#app{position:fixed;left:0;right:0;top:0;bottom:0;height:100%;height:100dvh;display:flex;flex-direction:column}
 #mapa{flex:1;background:#14261F}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head>
@@ -797,7 +797,7 @@ body.sol #leyenda{background:#fff;border:1px solid #888}
 <div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span></span></div></div>
 
 <style>
-#abajo{position:relative;z-index:600;background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--sb)}
+#abajo{position:relative;z-index:600;background:var(--panel);border-top:1px solid var(--line);padding-bottom:min(var(--sb),14px)}
 #lect{display:none;align-items:center;gap:8px;padding:8px 12px;background:var(--panel2);font-size:15px;font-variant-numeric:tabular-nums}
 #lect.on{display:flex}
 #lect span{flex:1;line-height:1.35}
@@ -836,7 +836,7 @@ body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
 #velo{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35);display:none}
 #velo.on{display:block}
 .hoja{position:fixed;left:0;right:0;bottom:0;z-index:1000;max-height:82dvh;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;
-  border-top:1px solid var(--line);padding:6px 16px calc(20px + var(--sb));transform:translateY(105%);transition:transform .22s ease;max-width:760px;margin:0 auto}
+  border-top:1px solid var(--line);padding:6px 16px calc(20px + min(var(--sb),14px));transform:translateY(105%);transition:transform .22s ease;max-width:760px;margin:0 auto}
 .hoja.on{transform:none}
 .asa{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-6px;background:var(--panel);padding:8px 0;z-index:1}
 .asa h2{margin:0;font-size:20px}
