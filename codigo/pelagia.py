@@ -854,7 +854,7 @@ ESPECIES = {
 def _cargar_preferencias():
     """Si existe codigo/preferencias.json (capturas reales de la CIAT, ver iattc.py), mezcla 50/50 esos rangos
     de temperatura y clorofila con los de la literatura. Asi el modelo queda afinado al Pacifico de Centroamerica
-    sin depender solo de una fuente."""
+    sin depender solo de una fuente (el rango ideal se mezcla; las orillas quedan en lo mas amplio)."""
     import json
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preferencias.json")
     try:
@@ -865,8 +865,12 @@ def _cargar_preferencias():
         e = ESPECIES.get(k)
         if not e or len(v.get("t_F", [])) != 4 or len(v.get("c", [])) != 4:
             continue
-        e["t"] = tuple(sorted(round((a + b) / 2, 1) for a, b in zip(e["t"], v["t_F"])))
-        e["c"] = tuple(sorted(round(math.sqrt(a * b), 3) for a, b in zip(e["c"], v["c"])))
+        # el centro (rango ideal) se mezcla 50/50; las orillas quedan en lo mas amplio de las dos fuentes,
+        # porque los promedios mensuales de 1° de la CIAT achican los extremos
+        lt, ct = e["t"], v["t_F"]
+        e["t"] = (round(min(lt[0], ct[0]), 1), round((lt[1] + ct[1]) / 2, 1), round((lt[2] + ct[2]) / 2, 1), round(max(lt[3], ct[3]), 1))
+        lc, cc = e["c"], v["c"]
+        e["c"] = (round(min(lc[0], cc[0]), 3), round(math.sqrt(lc[1] * cc[1]), 3), round(math.sqrt(lc[2] * cc[2]), 3), round(max(lc[3], cc[3]), 3))
         e["ciat"] = v.get("n")
         print(f"  {e['nombre']}: ajustado con {v.get('n')} cuadros-mes de la CIAT -> {e['t']} °F, {e['c']} mg/m³")
     return P
