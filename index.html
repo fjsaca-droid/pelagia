@@ -81,6 +81,7 @@ body.sol #t_dias button.on{background:#000;color:#fff}
 #lect .wpb{background:var(--acc);color:#07131F;border-radius:10px;font-size:14px;font-weight:700;padding:0 10px}
 body.sol #lect .wpb{color:#fff}
 #inst{display:grid;grid-template-columns:1fr 1fr 2fr;border-bottom:1px solid var(--line)}
+#inst[hidden]{display:none}
 #inst div{padding:6px 10px;border-right:1px solid var(--line)}
 #inst div:last-child{border-right:0}
 #inst small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -96,7 +97,7 @@ body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
 <div id="abajo">
 <div id="tiempo" hidden><button id="t_play" aria-label="Correr los días">▶</button><div id="t_dias" role="group" aria-label="Día"></div></div>
 <div id="lect" aria-live="polite"><span id="lect_t"></span><button class="wpb" id="lect_wp">+ WP</button><button id="lect_x" aria-label="Cerrar lectura">×</button></div>
-<div id="inst" aria-live="polite">
+<div id="inst" aria-live="polite" hidden>
 <div><small id="i_sogn">Nudos</small><b id="i_sog">--</b></div>
 <div><small>Rumbo</small><b id="i_cog">--</b></div>
 <div><small id="i_wpn">Waypoint</small><b id="i_wp">--</b></div>
@@ -726,6 +727,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       $("i_wp").textContent = d.toFixed(1) + " mn " + br.toFixed(0) + "°" + (eta == null ? "" : " · " + (eta >= 1 ? Math.floor(eta) + "h" : "") + Math.round((eta % 1) * 60) + "m");
       linea.setLatLngs([pos, [w.lat, w.lon]]);
     } else { $("i_wpn").textContent = w ? w.nombre : "Waypoint"; $("i_wp").textContent = w ? "sin posición" : "--"; linea.setLatLngs([]); }
+    const nav = watchId != null || !!simT || activo != null, inst = $("inst");
+    if (inst.hidden === nav) { inst.hidden = !nav; mapa.invalidateSize(); }
     $("b_gps").textContent = watchId == null ? "Activar GPS" : "Apagar GPS";
     $("t_centrar").textContent = pos ? (seguir ? "Siguiendo" : "Centrar") : "Mi posición";
     $("b_centrar").classList.toggle("on", !!pos && seguir);
@@ -759,7 +762,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   }
   function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; if (!AJ.wake) mantenerPantalla(false); actualizar(); }
   function simular() {
-    if (simT) { clearInterval(simT); simT = null; $("b_sim").textContent = "Simular viaje"; return; }
+    if (simT) { clearInterval(simT); simT = null; $("b_sim").textContent = "Simular viaje"; actualizar(); return; }
     if (!pos) nuevaPos(L.latLng(LIB.lat - 0.05, LIB.lon), 0, 180);
     $("b_sim").textContent = "Parar simulación"; seguir = true; cerrar();
     simT = setInterval(() => {
