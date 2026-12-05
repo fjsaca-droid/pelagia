@@ -1324,9 +1324,9 @@ PLANTILLA = r"""<!doctype html>
   --sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 body.sol{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel2:#EEF2F4;--ink:#000;--mute:#333;--acc:#0A6E6A;--line:#888}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:var(--panel);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--panel);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
 button,label.btn{font:inherit}
-#app{position:fixed;left:0;right:0;top:0;bottom:0;height:100%;height:100dvh;display:flex;flex-direction:column}
+#app{position:fixed;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column}
 #mapa{flex:1;background:#14261F}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head>
@@ -1553,6 +1553,13 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <script>
 {
 const VER = "__VER__";
+// alto real de la pantalla: en iPhone, como app de inicio, el navegador reporta menos alto (le resta la barra de estado)
+const ajustaAlto = () => { const app = document.getElementById("app"); if (!app) return;
+  const st = window.navigator.standalone && matchMedia("(orientation: portrait)").matches;
+  const h = st ? Math.max(window.innerHeight, screen.height) : window.innerHeight;
+  app.style.height = h + "px"; app.style.bottom = "auto"; };
+ajustaAlto(); window.addEventListener("resize", ajustaAlto); window.addEventListener("orientationchange", () => setTimeout(ajustaAlto, 300));
+if (window.visualViewport) visualViewport.addEventListener("resize", ajustaAlto);
 let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
