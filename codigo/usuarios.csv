@@ -1,0 +1,6 @@
+# Usuarios de Pelagia: usuario, hash de la clave (sha256 de 'pelagia|usuario|clave'), vence (AAAA-MM-DD, vacío = nunca), rol
+usuario,hash,vence,rol
+javier,cbc2bc7a7bcf857034a09a8f4b97a4de7b7ebb37ef6af366288e27e305344ba3,,admin
+prueba1,f927dd4b54bda792a2e717ed1afb4d862a3e7a958f590429466dffb89e9a6682,2026-12-18,prueba
+prueba2,022584f158ee9cdd13b242f9cc86fb1ec6d68135104efdc7692b3e21a13a38bc,2026-12-18,prueba
+prueba3,d1a6921f4dc75cef569633e6e4997295c54f57122d4c2466f3bb7bf170aaa81d,2026-12-18,prueba

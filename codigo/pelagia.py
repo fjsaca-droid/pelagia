@@ -1338,7 +1338,13 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
         json.dump(capas, fh, ensure_ascii=False, separators=(",", ":"))
 
     import html as _h
-    pagina = PLANTILLA.replace("__TITULO__", _h.escape(titulo)).replace("__HORA__", _h.escape(hora)) \
+    usuarios = []
+    ruta_u = os.path.join(os.path.dirname(os.path.abspath(__file__)), "usuarios.csv")
+    if os.path.exists(ruta_u):
+        for fila in csv.reader(l for l in open(ruta_u, encoding="utf-8") if l.strip() and not l.startswith("#")):
+            if fila and fila[0] != "usuario" and len(fila) >= 2:
+                usuarios.append(dict(u=fila[0].strip().lower(), h=fila[1].strip(), v=(fila[2].strip() if len(fila) > 2 else "")))
+    pagina = PLANTILLA.replace("__USUARIOS__", json.dumps(usuarios)).replace("__TITULO__", _h.escape(titulo)).replace("__HORA__", _h.escape(hora)) \
                       .replace("__REPORTE__", _h.escape(reporte)) \
                       .replace("__VER__", datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d%H%M%S"))
     with open(os.path.join(carpeta, "index.html"), "w", encoding="utf-8") as fh:
@@ -1375,6 +1381,16 @@ button,label.btn{font:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head>
 <body>
+<div id="login" hidden>
+<form id="f_login" autocomplete="on">
+<img src="logo-blanco.png" alt="Pelagia" class="login-logo">
+<p class="nota" style="text-align:center;margin:0 0 14px">Cartas satelitales de pesca</p>
+<label class="lbl" for="l_usu">Usuario</label><input id="l_usu" class="txt" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
+<label class="lbl" for="l_cla">Clave</label><input id="l_cla" class="txt" name="password" type="password" autocomplete="current-password" required>
+<button class="btn prim" type="submit" style="width:100%;margin-top:14px">Entrar</button>
+<p id="l_msg" class="nota" role="alert" style="text-align:center;min-height:18px"></p>
+</form>
+</div>
 <div id="app">
 <style>
 .chip{position:absolute;z-index:500;top:calc(30px + var(--st));box-sizing:border-box;height:56px;left:10px;background:rgba(7,19,31,.88);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
@@ -1478,6 +1494,12 @@ h3{font-size:17px;margin:18px 0 6px}
 .wp .acc .btn{flex:1}
 .imgs img{width:100%;border-radius:10px;margin:6px 0;background:#fff}
 .nota{color:var(--mute);font-size:13px}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+#login[hidden]{display:none}
+#f_login{width:min(340px,100%);display:flex;flex-direction:column}
+#f_login .txt{width:100%;box-sizing:border-box;margin-bottom:10px;min-height:48px}
+.login-logo{height:48px;width:auto;align-self:center;margin-bottom:6px}
+.lbl{font-size:14px;color:var(--mute);margin:4px 0}
 .nota a{color:var(--acc)}
 .terms{padding-left:18px;margin:6px 0;line-height:1.45;font-size:15px}.terms li{margin:6px 0}
 
@@ -1581,6 +1603,8 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <h3>Restablecer</h3>
 <p class="nota" style="margin:0">Vuelve a los ajustes de fábrica. Tus waypoints no se borran.</p>
 <div class="fila"><button class="btn" id="b_reset">Restablecer ajustes</button></div>
+<h3>Sesión</h3>
+<div class="fila"><span id="aj_sesion" class="nota" style="flex:1;align-self:center"></span><button class="btn" id="b_salir">Cerrar sesión</button></div>
 <h3>Términos de uso</h3>
 <div class="fila"><button class="btn" id="b_terminos">Ver términos y privacidad</button></div>
 <h3>Acerca de</h3>
@@ -1627,6 +1651,24 @@ function valor(gr, lat, lon) {
   return gr.v[i * gr.nlon + j];
 }
 
+// --- acceso con usuario y clave ---
+const USUARIOS = __USUARIOS__;
+const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const hashClave = async (u, c) => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pelagia|" + u + "|" + c));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
+const usuarioDe = s => s && USUARIOS.find(x => x.u === s.u && x.h === s.h);
+const sesionOk = () => { if (!USUARIOS.length) return true; const u = usuarioDe(leer("sesion", null)); return !!u && !(u.v && hoyISO() > u.v); };
+const fechaLarga = f => { const m = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], p = f.split("-"); return (+p[2]) + " " + m[+p[1] - 1] + " " + p[0]; };
+if (!sesionOk()) { const s = usuarioDe(leer("sesion", null)); $("login").hidden = false;
+  if (s && s.v) $("l_msg").textContent = "Tu acceso de prueba venció el " + fechaLarga(s.v) + "."; }
+$("f_login").addEventListener("submit", async e => { e.preventDefault();
+  const u = $("l_usu").value.trim().toLowerCase(), h = await hashClave(u, $("l_cla").value);
+  const x = USUARIOS.find(y => y.u === u && y.h === h);
+  if (!x) { $("l_msg").textContent = "Usuario o clave incorrectos."; return; }
+  if (x.v && hoyISO() > x.v) { $("l_msg").textContent = "Este acceso de prueba venció el " + fechaLarga(x.v) + "."; return; }
+  guardar("sesion", {u: x.u, h: x.h}); $("login").hidden = true; $("l_cla").value = "";
+  if (!leer("terminos", 0)) setTimeout(() => abrir("h_terms"), 300); });
+
 // --- ajustes (unidades, lancha, profundidades, pantalla) ---
 const NIVELES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000];
 const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"], tiempo: true};
@@ -1659,7 +1701,10 @@ $("b_capas").addEventListener("click", () => abrir("h_capas"));
 $("b_aj2").addEventListener("click", () => abrir("h_aj"));
 $("b_terminos").addEventListener("click", () => abrir("h_terms"));
 $("b_acepto").addEventListener("click", () => { guardar("terminos", 1); cerrar(); iniciaCred(); });
-if (!leer("terminos", 0)) setTimeout(() => abrir("h_terms"), 400);
+if (!leer("terminos", 0) && sesionOk()) setTimeout(() => abrir("h_terms"), 400);
+{ const s = usuarioDe(leer("sesion", null)); $("aj_sesion").textContent = s ? s.u + (s.v ? " · vence " + fechaLarga(s.v) : "") : (USUARIOS.length ? "" : "Acceso libre");
+  $("b_salir").hidden = !USUARIOS.length;
+  $("b_salir").addEventListener("click", () => { try { localStorage.removeItem("pelagia_sesion"); } catch (e) {} location.reload(); }); }
 $("b_mas").addEventListener("click", () => abrir("h_rep"));
 $("b_chip").addEventListener("click", () => abrir("h_rep"));
 
