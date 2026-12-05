@@ -568,11 +568,39 @@ def mapa(lats, lons, grid, titulo, archivo, cmap, etiqueta, norm=None, cortes=No
 
 # ======================= MAPA INTERACTIVO =======================
 
-def _png_capa(grid, archivo, cmap, vmin=None, vmax=None, norm=None, color_nan="#14261F", nubes=None, relleno=None):
+def pasos_temp(fmin, fmax):
+    """Franjas de color de temperatura: cada 0.5 °F (o 1 °F si el rango es grande)."""
+    paso = 0.5 if fmax - fmin <= 7 else 1.0
+    return list(np.arange(fmin, fmax + paso / 2, paso))
+
+
+def _mas_fino(grid, f):
+    """Interpola la grilla f veces mas fina (bilineal) para que los bordes de las franjas salgan suaves."""
+    ny, nx = grid.shape
+    yi = np.linspace(0, ny - 1, (ny - 1) * f + 1); xi = np.linspace(0, nx - 1, (nx - 1) * f + 1)
+    i0 = np.clip(np.floor(yi).astype(int), 0, ny - 2); j0 = np.clip(np.floor(xi).astype(int), 0, nx - 2)
+    dy = (yi - i0)[:, None]; dx = (xi - j0)[None, :]
+    a = grid[np.ix_(i0, j0)]; b = grid[np.ix_(i0 + 1, j0)]; c = grid[np.ix_(i0, j0 + 1)]; d = grid[np.ix_(i0 + 1, j0 + 1)]
+    out = a * (1 - dy) * (1 - dx) + b * dy * (1 - dx) + c * (1 - dy) * dx + d * dy * dx
+    # donde falta un vecino (costa), usar el vecino mas cercano para no comerse el borde
+    cerca = grid[np.ix_(np.clip(np.round(yi).astype(int), 0, ny - 1), np.clip(np.round(xi).astype(int), 0, nx - 1))]
+    return np.where(np.isnan(out), cerca, out)
+
+
+def _png_capa(grid, archivo, cmap, vmin=None, vmax=None, norm=None, color_nan="#14261F", nubes=None, relleno=None, pasos=None, fino=1):
     """Guarda la grilla como imagen pura (sin ejes) para usar de capa en el mapa."""
     from matplotlib import cm, colors
     c = plt.get_cmap(cmap)
     nrm = norm or colors.Normalize(vmin=vmin, vmax=vmax)
+    if fino > 1:
+        grid = _mas_fino(grid, fino)
+        if nubes is not None: nubes = np.repeat(np.repeat(nubes, fino, 0), fino, 1)[:grid.shape[0], :grid.shape[1]]
+        if relleno is not None: relleno = np.repeat(np.repeat(relleno, fino, 0), fino, 1)[:grid.shape[0], :grid.shape[1]]
+    if pasos is not None:   # franjas: un color fijo por cada escalon
+        nb = len(pasos) - 1
+        c = colors.ListedColormap([plt.get_cmap(cmap)((k + 0.5) / nb) for k in range(nb)])
+        c.set_under(plt.get_cmap(cmap)(0.0)); c.set_over(plt.get_cmap(cmap)(1.0))
+        nrm = colors.BoundaryNorm(pasos, nb)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         rgba = c(nrm(np.ma.masked_invalid(grid)))
@@ -581,7 +609,7 @@ def _png_capa(grid, archivo, cmap, vmin=None, vmax=None, norm=None, color_nan="#
         rgba[nubes] = colors.to_rgba("#C8CED3")
     if relleno is not None and relleno.shape == grid.shape:   # dato estimado (bajo nubes): rayas claras
         ii, jj = np.indices(grid.shape)
-        raya = relleno & ~np.isnan(grid) & (((ii + jj) % 6) < 2)
+        raya = relleno & ~np.isnan(grid) & (((ii + jj) % (6 * fino)) < 2 * fino)
         rgba[raya, :3] = rgba[raya, :3] * 0.45 + 0.55
     plt.imsave(archivo, np.flipud(rgba))
 
@@ -1130,7 +1158,7 @@ def generar_linea_tiempo(carpeta, f_obs, fmin, fmax, mascara_mar, sst_hoy=None, 
             la, lo, s, rell, obs_s = sst
             if mascara_mar is not None:
                 m = _regrid(*mascara_mar, la, lo); s = np.where(m, s, np.nan); obs_s = np.where(m, obs_s, np.nan)
-            _png_capa(a_f(s), os.path.join(carpeta, "t", f"sst_{n}.png"), "turbo", fmin, fmax, relleno=rell)
+            _png_capa(a_f(s), os.path.join(carpeta, "t", f"sst_{n}.png"), "turbo", fmin, fmax, relleno=rell, pasos=pasos_temp(fmin, fmax), fino=3)
             img["sst"] = dict(archivo=f"t/sst_{n}.png", limites=_limites(la, lo))
             datos["sst"] = _grilla_json(la[::2], lo[::2], a_f(s)[::2, ::2], 1)
             try:
@@ -1220,15 +1248,15 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     la2, lo2, chl = chl_t
     rell = (lambda g, n=None: rellenar_costa(g, n)) if TIERRA is not None else (lambda g, n=None: g)
     if relleno is not None:
-        _png_capa(rell(a_f(sst)), os.path.join(carpeta, "capa_sst.png"), "turbo", fmin, fmax, relleno=relleno)
+        _png_capa(rell(a_f(sst)), os.path.join(carpeta, "capa_sst.png"), "turbo", fmin, fmax, relleno=relleno, pasos=pasos_temp(fmin, fmax), fino=3)
     else:
-        _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), "turbo", fmin, fmax, nubes=NUBES[0])
+        _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), "turbo", fmin, fmax, nubes=NUBES[0], pasos=pasos_temp(fmin, fmax), fino=3)
     _png_capa(rell(chl), os.path.join(carpeta, "capa_chl.png"), "viridis", norm=LogNorm(0.05, 5), color_nan="#1c232b")
     capas_img = {"sst": dict(archivo="capa_sst.png", limites=_limites(la, lo))}
     datos = {"sst": _grilla_json(la, lo, a_f(sst), 1), "chl": _grilla_json(la2, lo2, chl, 2)}
     if sst_n is not None:
         ln, lon_n, gn = sst_n
-        _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), "turbo", fmin, fmax)
+        _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), "turbo", fmin, fmax, pasos=pasos_temp(fmin, fmax), fino=2)
         capas_img["nubes"] = dict(archivo="capa_nubes.png", limites=_limites(ln, lon_n))
         datos["nubes"] = _grilla_json(ln, lon_n, a_f(gn), 1)
     capas_img["chl"] = dict(archivo="capa_chl.png", limites=_limites(la2, lo2))
@@ -1261,6 +1289,13 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
             capas_img["fondo"]["limites2"] = _limites(fl, fo)
 
     from matplotlib import colors
+    def escalones(cmap, pasos):
+        c = plt.get_cmap(cmap); nb = len(pasos) - 1; partes = []
+        for k in range(nb):
+            col = colors.to_hex(c((k + 0.5) / nb)); a, b = 100 * k / nb, 100 * (k + 1) / nb
+            partes.append(f"{col} {a:.1f}%, {col} {b:.1f}%")
+        return ", ".join(partes)
+
     def degradado(cmap, n=9):
         c = plt.get_cmap(cmap)
         return ", ".join(colors.to_hex(c(i / (n - 1))) for i in range(n))
@@ -1268,8 +1303,8 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     capas = dict(
         imagenes=capas_img,
         fechas=fechas or {},
-        leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado("turbo")),
-                  "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado("turbo")),
+        leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones("turbo", pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
+                  "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones("turbo", pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
                   "chl": dict(bajo="0.05 mg/m³", alto="5 mg/m³", grad=degradado("viridis")),
                   "fondo": dict(bajo="20 000 ft", alto="0 ft", grad="#04122B, #0B3D7A, #1F7BB8, #58B9D8, #BDEBF2"),
                   "olas": dict(bajo="0 ft", alto="12 ft", grad=degradado("YlGnBu")),
@@ -1343,6 +1378,7 @@ body.sol .solbtn{background:#000;color:#fff}
 body.sol #leyenda{background:#fff;border:1px solid #888}
 #leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
 #leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
+#leyenda .ext{white-space:nowrap}#leyenda .ext .paso{display:none}
 #marco_lbl{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(88px + var(--st));background:rgba(7,19,31,.92);color:var(--ink);border:1px solid var(--acc);border-radius:10px;padding:5px 10px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 #marco_lbl.pron{border-style:dashed;border-color:#FFB347}
 body.sol #marco_lbl{background:#fff;color:#000}
@@ -1362,7 +1398,7 @@ body.sol #t_dias button.on{background:#000;color:#fff}
 <button class="chip" id="b_chip" aria-label="Pelagia — abrir reporte"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt=""><small id="chip_f">__TITULO__</small></button>
 <button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
 <div id="marco_lbl" aria-live="polite" hidden></div>
-<div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span></span></div></div>
+<div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span class="paso"></span><span></span></div></div>
 
 <style>
 #abajo{position:relative;z-index:600;background:var(--panel);border-top:1px solid var(--line);padding-bottom:min(var(--sb),14px)}
@@ -1694,7 +1730,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const s = d.querySelectorAll(".ext span"), k = C.leyendas[actual] ? actual : "sst";
     const conv = x => { const n = parseFloat(String(x).replace(/\s/g, "")); if (isNaN(n)) return x;
       if (k === "sst" || k === "nubes") return fT(n, n % 1 ? 1 : 0); if (k === "fondo") return fPc(n * 0.3048); if (k === "olas") return fOla(n).replace(".0", ""); return x; };
-    s[0].textContent = conv(l.bajo); s[1].textContent = conv(l.alto); };
+    s[0].textContent = conv(l.bajo); s[2].textContent = conv(l.alto);
+    s[1].textContent = l.pasos && l.pasos.length > 1 ? "cada " + (AJ.t === "C" ? ((l.pasos[1] - l.pasos[0]) / 1.8).toFixed(2) + "°" : (l.pasos[1] - l.pasos[0]) + "°") : ""; };
   const seg = $("seg_base");
   const pintaSeg = () => seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
   for (const k of ["sst", "chl", "fondo", "olas", "nubes", "alt"]) { if (!base[k]) continue;

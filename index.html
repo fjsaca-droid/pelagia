@@ -40,6 +40,7 @@ body.sol .solbtn{background:#000;color:#fff}
 body.sol #leyenda{background:#fff;border:1px solid #888}
 #leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
 #leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
+#leyenda .ext{white-space:nowrap}#leyenda .ext .paso{display:none}
 #marco_lbl{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(88px + var(--st));background:rgba(7,19,31,.92);color:var(--ink);border:1px solid var(--acc);border-radius:10px;padding:5px 10px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 #marco_lbl.pron{border-style:dashed;border-color:#FFB347}
 body.sol #marco_lbl{background:#fff;color:#000}
@@ -59,7 +60,7 @@ body.sol #t_dias button.on{background:#000;color:#fff}
 <button class="chip" id="b_chip" aria-label="Pelagia — abrir reporte"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt=""><small id="chip_f">2026-12-03</small></button>
 <button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
 <div id="marco_lbl" aria-live="polite" hidden></div>
-<div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span></span></div></div>
+<div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span class="paso"></span><span></span></div></div>
 
 <style>
 #abajo{position:relative;z-index:600;background:var(--panel);border-top:1px solid var(--line);padding-bottom:min(var(--sb),14px)}
@@ -186,7 +187,7 @@ Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 13°33&#x27;N 
 
 Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 </pre></details>
-<p class="nota">Actualizado 2026-12-05 01:28 UTC</p>
+<p class="nota">Actualizado 2026-12-05 02:37 UTC</p>
 <h3>Navegación</h3>
 <div class="fila"><button class="btn" id="b_gps">Activar GPS</button><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
 <h3>Waypoints</h3>
@@ -195,8 +196,8 @@ Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
 <button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
 <h3>Imágenes para compartir</h3>
-<div class="imgs"><img src="temperatura_sv.png?v=20261205012827" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261205012827" alt="Cortes" loading="lazy">
-<img src="clorofila.png?v=20261205012827" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261205012827" alt="Temperatura regional" loading="lazy"></div>
+<div class="imgs"><img src="temperatura_sv.png?v=20261205023742" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261205023742" alt="Cortes" loading="lazy">
+<img src="clorofila.png?v=20261205023742" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261205023742" alt="Temperatura regional" loading="lazy"></div>
 
 </section>
 <section class="hoja" id="h_terms" aria-label="Términos de uso" role="dialog">
@@ -251,13 +252,13 @@ Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 <p class="nota">Costa, esteros, marcas náuticas y fronteras marítimas: contiene información de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© colaboradores de OpenStreetMap</a> / OpenSeaMap, disponible bajo la <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Los datos derivados que usa Pelagia (costa.json, zee.json, marcas) se ofrecen bajo la misma licencia.</p>
 <p class="nota">Límites de aguas entre países: aproximados por equidistancia, no son límites oficiales. Zona de municiones: posición aproximada; confírmala en una carta náutica oficial.</p>
 <p class="nota">Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía. Mapa: Leaflet (BSD).</p>
-<p class="nota">Actualizado 2026-12-05 01:28 UTC</p>
+<p class="nota">Actualizado 2026-12-05 02:37 UTC</p>
 </section>
 </div>
 <script src="lib/leaflet.js"></script>
 <script>
 {
-const VER = "20261205012827";
+const VER = "20261205023742";
 let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -399,7 +400,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const s = d.querySelectorAll(".ext span"), k = C.leyendas[actual] ? actual : "sst";
     const conv = x => { const n = parseFloat(String(x).replace(/\s/g, "")); if (isNaN(n)) return x;
       if (k === "sst" || k === "nubes") return fT(n, n % 1 ? 1 : 0); if (k === "fondo") return fPc(n * 0.3048); if (k === "olas") return fOla(n).replace(".0", ""); return x; };
-    s[0].textContent = conv(l.bajo); s[1].textContent = conv(l.alto); };
+    s[0].textContent = conv(l.bajo); s[2].textContent = conv(l.alto);
+    s[1].textContent = l.pasos && l.pasos.length > 1 ? "cada " + (AJ.t === "C" ? ((l.pasos[1] - l.pasos[0]) / 1.8).toFixed(2) + "°" : (l.pasos[1] - l.pasos[0]) + "°") : ""; };
   const seg = $("seg_base");
   const pintaSeg = () => seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
   for (const k of ["sst", "chl", "fondo", "olas", "nubes", "alt"]) { if (!base[k]) continue;
