@@ -183,7 +183,7 @@ Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 13°33&#x27;N 
 
 Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 </pre></details>
-<p class="nota">Actualizado 2026-12-05 01:07 UTC</p>
+<p class="nota">Actualizado 2026-12-05 01:28 UTC</p>
 <h3>Navegación</h3>
 <div class="fila"><button class="btn" id="b_gps">Activar GPS</button><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
 <h3>Waypoints</h3>
@@ -192,8 +192,8 @@ Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
 <button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
 <h3>Imágenes para compartir</h3>
-<div class="imgs"><img src="temperatura_sv.png?v=20261205010705" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261205010705" alt="Cortes" loading="lazy">
-<img src="clorofila.png?v=20261205010705" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261205010705" alt="Temperatura regional" loading="lazy"></div>
+<div class="imgs"><img src="temperatura_sv.png?v=20261205012827" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261205012827" alt="Cortes" loading="lazy">
+<img src="clorofila.png?v=20261205012827" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261205012827" alt="Temperatura regional" loading="lazy"></div>
 
 </section>
 <section class="hoja" id="h_aj" aria-label="Ajustes" role="dialog">
@@ -229,15 +229,15 @@ Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 <div class="acerca"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt="Pelagia"></div>
 <p>Cartas satelitales de pesca del Pacífico de Centroamérica: temperatura, clorofila, nubes, profundidades, viento, olas y corrientes. Se actualiza cada mañana.</p>
 <h4 style="margin:12px 0 4px">Fuentes de datos</h4>
-<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía, y mejorará con capturas reales.
+<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Altimetría: NOAA CoastWatch (Jason, Sentinel, CryoSat, SARAL), sin la tendencia regional. Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía, y mejorará con capturas reales.
 Marcas náuticas: © colaboradores de OpenStreetMap / OpenSeaMap (ODbL). Ayuda para pescar: no usar como equipo de navegación.</p>
-<p class="nota">Actualizado 2026-12-05 01:07 UTC</p>
+<p class="nota">Actualizado 2026-12-05 01:28 UTC</p>
 </section>
 </div>
 <script src="lib/leaflet.js"></script>
 <script>
 {
-const VER = "20261205010705";
+const VER = "20261205012827";
 let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -344,7 +344,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
 
   // --- capas base: botones grandes ---
   const NOMBRES = {sst: ["Temperatura", "pase de la tarde"], nubes: ["Sin nubes", "promedio de temperatura"], chl: ["Clorofila", "color del agua"],
-    fondo: ["Fondo", "relieve y profundidad"], olas: ["Olas", "altura en pies, mediodía"]};
+    fondo: ["Fondo", "relieve y profundidad"], olas: ["Olas", "altura en pies, mediodía"], alt: ["Altimetría", "remolinos (altura del mar)"]};
   const base = {};
   for (const k of Object.keys(C.imagenes)) {
     const im = C.imagenes[k];
@@ -363,7 +363,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     s[0].textContent = conv(l.bajo); s[1].textContent = conv(l.alto); };
   const seg = $("seg_base");
   const pintaSeg = () => seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
-  for (const k of ["sst", "chl", "fondo", "olas", "nubes"]) { if (!base[k]) continue;
+  for (const k of ["sst", "chl", "fondo", "olas", "nubes", "alt"]) { if (!base[k]) continue;
     const b = document.createElement("button"); b.dataset.k = k; b.innerHTML = "<span></span><small></small>";
     b.firstChild.textContent = NOMBRES[k][0]; b.lastChild.textContent = NOMBRES[k][1];
     b.addEventListener("click", () => { ponerBase(k); cerrar(); });
@@ -384,7 +384,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (encK && encK !== actual && encima[encK]) encima[encK].forEach(c => c.setOpacity(opac / 100).addTo(mapa));
     $("seg_enc").querySelectorAll("button").forEach(b => { const on = (b.dataset.k || null) === (encK && encK !== actual ? encK : null);
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); };
-  [["", "Nada"], ...["sst", "chl", "fondo", "olas", "nubes"].filter(k => base[k]).map(k => [k, NOMBRES[k][0]])].forEach(([k, n]) => {
+  [["", "Nada"], ...["sst", "chl", "fondo", "olas", "nubes", "alt"].filter(k => base[k]).map(k => [k, NOMBRES[k][0]])].forEach(([k, n]) => {
     const b = document.createElement("button"); b.dataset.k = k; b.textContent = n; b.style.minHeight = "48px";
     b.addEventListener("click", () => { encK = k || null; guardar("encima", encK); if (encK === "fondo") cargarProf(); ponerEnc(); });
     $("seg_enc").appendChild(b); });
@@ -438,6 +438,15 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const capaCortesColor = L.geoJSON(C.cortes_color || null, {style: f => ({color: "#7CFFB2", weight: [2, 1.5, 2.2, 3.2][(f.properties && f.properties.c) || 2], dashArray: "7 5", opacity: 0.95}),
     onEachFeature: (f, l) => l.bindTooltip("Corte de color del agua (verde a azul)", {sticky: true})});
   sobre.cortes_color = ["Cortes de color del agua", capaCortesColor, false];
+  const capaRem = L.layerGroup();
+  const armarRem = (lineas, centros) => { capaRem.clearLayers();
+    if (lineas) L.geoJSON(lineas, {interactive: false, style: f => { const v = f.properties.cm;
+      return {color: v > 0 ? "#FF5A4E" : "#4EA8FF", weight: Math.abs(v) >= 10 ? 2.4 : 1.4, dashArray: Math.abs(v) >= 10 ? null : "5 5", opacity: 0.95}; }}).addTo(capaRem);
+    (centros || []).forEach(r => { const cal = r.cm > 0;
+      L.marker([r.lat, r.lon], {interactive: false, icon: L.divIcon({className: "rem " + (cal ? "cal" : "fri"), iconSize: null,
+        html: (cal ? "▲ +" : "▼ −") + Math.abs(r.cm).toFixed(0) + " cm"})}).addTo(capaRem); }); };
+  armarRem(C.alt_lineas, C.remolinos);
+  if ((C.remolinos || []).length || (C.alt_lineas && C.alt_lineas.features.length)) sobre.remolinos = ["Remolinos (altimetría)", capaRem, false];
   sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fillOpacity: 0.12, interactive: false})
       .bindTooltip(esc(z.nombre), {permanent: true, direction: "center", className: "zona"}))), true];
   sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
@@ -496,7 +505,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   // --- lectura al tocar (sin burbuja) ---
   let lectLL = null;
   const mira = L.circleMarker([0, 0], {radius: 9, color: "#fff", weight: 3, fill: false, interactive: false});
-  const textoPunto = ll => {
+  let extraAlt = null;
+  const textoPunto = ll => { extraAlt = null;
     const t = valor(D[actual === "nubes" ? "nubes" : "sst"], ll.lat, ll.lng), c = valor(D.chl, ll.lat, ll.lng);
     let p = valor(D.prof_fina, ll.lat, ll.lng); if (p == null) p = valor(D.prof, ll.lat, ll.lng);
     const [d, br] = distRumbo(pos || L.latLng(LIB.lat, LIB.lon), ll);
@@ -509,6 +519,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (w) extra.push("viento " + fV(w.vel) + " del " + rumboTxt(w.hacia + 180));
     if (ol != null) extra.push("olas " + fOla(ol));
     if (cr) extra.push("corriente " + fV(cr.vel, 1) + " al " + rumboTxt(cr.hacia));
+    if (D.alt) { const a = valor(D.alt, ll.lat, ll.lng); if (a != null && Math.abs(a) >= 4) extra.push("mar " + (a > 0 ? "+" : "−") + Math.abs(a).toFixed(0) + " cm, remolino " + (a > 0 ? "caliente" : "frío")); }
+    if (D.alt) { const a = valor(D.alt, ll.lat, ll.lng); if (a != null && Math.abs(a) >= 4) extraAlt = (a > 0 ? "loma +" : "hoyo −") + Math.abs(a).toFixed(0) + " cm (remolino " + (a > 0 ? "caliente" : "frío") + ")"; }
     if (espIA && D.ia && D.ia[espIA]) { const s = valor(D.ia[espIA], ll.lat, ll.lng); if (s != null) partes.push(ESP[espIA] + (s < 50 ? " poco probable" : " " + (s >= 99.5 ? "top 1%" : "top " + Math.ceil(100 - s) + "%"))); }
     return "<b>" + partes.join(" · ") + "</b><br>" + gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + d.toFixed(1) + " mn " + br.toFixed(0) + "° " +
       (pos ? "de tu posición" : "de " + esc(LIB.nombre)) + " " + viaje(d) + (extra.length ? "<br>" + extra.join(" · ") : "");
@@ -705,6 +717,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const w = vec(D.viento, off.lat, off.lng), ol = valor(D.olas, off.lat, off.lng), per = valor(D.olas_per, off.lat, off.lng);
     if (w || ol != null) add("div", "Mediodía: " + (w ? "viento " + fV(w.vel) + " del " + rumboTxt(w.hacia + 180) : "") +
       (w && ol != null ? " · " : "") + (ol != null ? "olas " + fOla(ol) + (per != null ? " cada " + per.toFixed(0) + " s" : "") : "") + ".");
+    const rems = (C.remolinosAct || C.remolinos || []).map(r => ({r, dr: distRumbo(o, L.latLng(r.lat, r.lon))})).filter(x => x.dr[0] <= 200).sort((a, b) => a.dr[0] - b.dr[0]);
+    if (rems.length) add("div", "Remolinos: " + rems.slice(0, 2).map(x => (x.r.cm > 0 ? "caliente" : "frío") + " a " + x.dr[0].toFixed(0) + " mn al " + x.dr[1].toFixed(0) + "° (" + (x.r.cm > 0 ? "+" : "−") + Math.abs(x.r.cm).toFixed(0) + " cm)").join(" · ") + ". Las orillas son lo bueno.");
     if (espIA && D.ia && D.ia[espIA]) {
       const hs = hotspots(espIA, o);
       add("b", "Zonas probables para " + ESP[espIA].toLowerCase()).style.display = "block";
@@ -739,32 +753,34 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   // ----- linea de tiempo: dias atras, hoy y pronostico -----
   const MARCOS = (C.marcos || []).slice();
   const VACIO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-  const CLAVES = ["sst", "chl", "olas", "olas_dir", "olas_per", "viento", "corr", "ia"];
+  const CLAVES = ["sst", "chl", "olas", "olas_dir", "olas_per", "viento", "corr", "ia", "alt"];
   const D0 = {}; CLAVES.forEach(k => D0[k] = D[k]); const CORTES0 = C.cortes, CCOLOR0 = C.cortes_color;
-  const ORIG = {}; ["sst", "chl", "olas"].forEach(k => { const im = C.imagenes[k]; if (im) ORIG[k] = {url: im.archivo + "?v=" + VER, lim: im.limites}; });
+  const ORIG = {}; ["sst", "chl", "olas", "alt"].forEach(k => { const im = C.imagenes[k]; if (im) ORIG[k] = {url: im.archivo + "?v=" + VER, lim: im.limites}; });
   const capasDe = k => [base[k], ...(encima[k] || [])].filter(Boolean);
   const cacheM = {};
   const cargaM = m => cacheM[m.datos] || (cacheM[m.datos] = fetch(m.datos + "?v=" + VER).then(r => r.json()).catch(() => ({})));
   let marcoAct = null, playT = null;
   const diaSem = f => ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][new Date(f + "T12:00:00").getDay()];
-  const NOMB = {sst: "temperatura", chl: "clorofila", olas: "olas", nubes: "sin nubes", fondo: "fondo"};
+  const NOMB = {sst: "temperatura", chl: "clorofila", olas: "olas", nubes: "sin nubes", fondo: "fondo", alt: "altimetría"};
   async function ponerMarco(i) {
     marcoAct = i; const m = i == null ? null : TL[i];
     const lbl = $("marco_lbl");
     if (!m || m.hoy) {
-      ["sst", "chl", "olas"].forEach(k => { if (ORIG[k]) capasDe(k).forEach(c => { c.setUrl(ORIG[k].url); c.setBounds(L.latLngBounds(ORIG[k].lim)); }); });
+      ["sst", "chl", "olas", "alt"].forEach(k => { if (ORIG[k]) capasDe(k).forEach(c => { c.setUrl(ORIG[k].url); c.setBounds(L.latLngBounds(ORIG[k].lim)); }); });
       Object.entries(IAO).forEach(([k, o]) => { o.setUrl(IAORIG[k].url); o.setBounds(L.latLngBounds(IAORIG[k].lim)); });
-      CLAVES.forEach(k => D[k] = D0[k]); capaCortes.clearLayers().addData(CORTES0); C.cortes = CORTES0; C.marcoTxt = null; capaCortesColor.clearLayers(); if (CCOLOR0) capaCortesColor.addData(CCOLOR0);
+      CLAVES.forEach(k => D[k] = D0[k]); capaCortes.clearLayers().addData(CORTES0); C.cortes = CORTES0; C.marcoTxt = null;
+      armarRem(C.alt_lineas, C.remolinos); C.remolinosAct = null; capaCortesColor.clearLayers(); if (CCOLOR0) capaCortesColor.addData(CCOLOR0);
       lbl.hidden = true;
     } else {
       const X = await cargaM(m); if (marcoAct !== i) return;
-      ["sst", "chl", "olas"].forEach(k => { const im = m.img[k]; capasDe(k).forEach(c => { if (im) { c.setUrl(im.archivo + "?v=" + VER); c.setBounds(L.latLngBounds(im.limites)); } else c.setUrl(VACIO); }); });
+      ["sst", "chl", "olas", "alt"].forEach(k => { const im = m.img[k]; capasDe(k).forEach(c => { if (im) { c.setUrl(im.archivo + "?v=" + VER); c.setBounds(L.latLngBounds(im.limites)); } else c.setUrl(VACIO); }); });
       CLAVES.forEach(k => D[k] = X[k] || null);
       Object.entries(IAO).forEach(([k, o]) => { const im = m.img["ia_" + k]; if (im) { o.setUrl(im.archivo + "?v=" + VER); o.setBounds(L.latLngBounds(im.limites)); } else o.setUrl(VACIO); });
       capaCortes.clearLayers(); if (X.cortes) capaCortes.addData(X.cortes); C.cortes = X.cortes || {type: "FeatureCollection", features: []};
       C.marcoTxt = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóstico: temperatura del modelo ajustada al satélite, viento, olas y corrientes)" : " (satélite)");
       capaCortesColor.clearLayers(); if (X.cortes_color) capaCortesColor.addData(X.cortes_color);
-      const falta = ["sst", "chl", "olas"].includes(actual) && !m.img[actual];
+      armarRem(X.alt_lineas, X.remolinos); C.remolinosAct = X.remolinos || [];
+      const falta = ["sst", "chl", "olas", "alt"].includes(actual) && !m.img[actual];
       lbl.textContent = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + " · " + (m.tipo === "pronostico" ? "pronóstico (modelo)" : "satélite") + (falta ? " · sin " + NOMB[actual] : "");
       lbl.classList.toggle("pron", m.tipo === "pronostico"); lbl.hidden = false;
     }
@@ -905,6 +921,8 @@ body.sol .infobtn{background:#fff;color:#000;border-color:#000}
 .pto{color:#fff;font-size:12px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;transform:translate(8px,-50%)}
 body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}
 .diamante{width:16px;height:16px;background:#FFE600;border:2px solid #000;transform:rotate(45deg)}
+.rem{font:700 12px/1 system-ui,sans-serif;white-space:nowrap;padding:3px 6px;border-radius:8px;transform:translate(-50%,-50%);color:#fff}
+.rem.cal{background:rgba(200,40,30,.85)}.rem.fri{background:rgba(30,100,200,.85)}
 .hot{width:26px;height:26px;border-radius:50%;background:#E0006B;color:#fff;border:2px solid #fff;font:700 14px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
 </style>
 </body></html>
