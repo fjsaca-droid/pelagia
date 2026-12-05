@@ -2567,16 +2567,16 @@ def main():
             print(f"  altimetria del {alt[3]}: {len(alt_out[1]['remolinos'])} remolinos")
         except Exception as e:
             print("  aviso: sin capa de altimetria:", e)
-    sst_f = None
+    sst_fz = None
     if not es_demo and sst_atras is not None and fuente_sst.startswith("pase"):
         try:
-            sst_f = sst_fina(f_sst, sst_atras)
+            sst_fz = sst_fina(f_sst, sst_atras)
             if sst_nubes:   # la tierra segun MUR
-                m = _regrid(sst_nubes[0], sst_nubes[1], ~np.isnan(sst_nubes[2]), sst_f[0], sst_f[1])
-                sst_f = (sst_f[0], sst_f[1], np.where(m, sst_f[2], np.nan), sst_f[3] & m)
-            print(f"  temperatura fina (2 km): {sst_f[2].shape}")
+                m = _regrid(sst_nubes[0], sst_nubes[1], ~np.isnan(sst_nubes[2]), sst_fz[0], sst_fz[1])
+                sst_fz = (sst_fz[0], sst_fz[1], np.where(m, sst_fz[2], np.nan), sst_fz[3] & m)
+            print(f"  temperatura fina (2 km): {sst_fz[2].shape}")
         except Exception as e:
-            print("  aviso: sin temperatura fina:", e); sst_f = None
+            print("  aviso: sin temperatura fina:", e); sst_fz = None
     ia = None
     try:
         ia = ia_salida(carpeta, "", la, lo, sst, _en_grilla((la2, lo2, chl), la, lo), _en_grilla(bati, la, lo) if bati is not None else None, 2,
@@ -2629,7 +2629,7 @@ def main():
                         (sst_nubes[0], sst_nubes[1], sst_nubes[2]) if (sst_nubes and fuente_sst.startswith("pase")) else None,
                         (la2, lo2, chl), bati, grad, fmin, fmax, reporte, f_sst, hora, fuente_sst,
                         bati_fina=None if es_demo else bati_fina, cortes_fc=cortes_fc,
-                        fechas={"sst": f_sst, "chl": f_chl}, mar=mar, relleno=relleno, marcos=marcos, cortes_chl=cortes_chl, ia=ia, alt=alt_out, sst_fina_=sst_f)
+                        fechas={"sst": f_sst, "chl": f_chl}, mar=mar, relleno=relleno, marcos=marcos, cortes_chl=cortes_chl, ia=ia, alt=alt_out, sst_fina_=sst_fz)
     if "--estaticos" in sys.argv and bati is not None:
         print("  generando archivos fijos (costa, profundidades, relieve) ...")
         generar_estaticos(carpeta, bati, None if es_demo else bati_fina)
