@@ -125,7 +125,15 @@ function pintar() {
     bt("+30 días", async () => { x.v = masDias(x.v, 30); x.activo = true; await salvar(x.u + " +30 días"); });
     bt("Fecha…", async () => { const f = prompt("Nueva fecha de vencimiento (AAAA-MM-DD). Vacío = sin vencimiento.", x.v || "");
       if (f === null) return; if (f && !/^\d{4}-\d{2}-\d{2}$/.test(f)) { msg("Fecha no válida.", true); return; } x.v = f; await salvar(x.u + " vence " + (f || "nunca")); });
-    bt("Nueva clave", async () => { const c = nuevaClave(); x.h = await hash(x.u, c); if (await salvar("nueva clave de " + x.u)) mostrarNueva(x.u, c, "Nueva clave (la anterior ya no sirve; se le cierra la sesión)"); });
+    bt("Nueva clave", async () => {
+      const escrita = prompt("Escribe la clave nueva para " + x.u + " (mínimo 6 caracteres), o deja vacío para que se genere una.", "");
+      if (escrita === null) return;
+      if (escrita && escrita.length < 6) { msg("La clave debe tener al menos 6 caracteres.", true); return; }
+      const c = escrita || nuevaClave(); x.h = await hash(x.u, c);
+      const yo = (leer("sesion", null) || {}).u === x.u;
+      if (await salvar("nueva clave de " + x.u)) {
+        if (yo) guardar("sesion", {u: x.u, h: x.h});   // tu propia clave: sigues dentro con la nueva
+        mostrarNueva(x.u, c, yo ? "Tu clave nueva (guárdala)" : "Nueva clave (la anterior ya no sirve; se le cierra la sesión)"); } });
     if (x.activo === false) bt("Reactivar", async () => { x.activo = true; await salvar("reactivar " + x.u); });
     else bt("Dar de baja", async () => { if (!confirm("¿Dar de baja a " + x.u + "? Se le cierra la sesión.")) return; x.activo = false; await salvar("baja " + x.u); }, "mal");
     bt("Borrar", async () => { if (!confirm("¿Borrar a " + x.u + " para siempre?")) return; US.splice(i, 1); await salvar("borrar " + x.u); }, "mal");
