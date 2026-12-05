@@ -1339,11 +1339,19 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
 
     import html as _h
     usuarios = []
+    ruta_j = [os.path.join(carpeta, "usuarios.json"), os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "usuarios.json")]
     ruta_u = os.path.join(os.path.dirname(os.path.abspath(__file__)), "usuarios.csv")
-    if os.path.exists(ruta_u):
+    for rj in ruta_j:
+        if os.path.exists(rj):
+            try:
+                usuarios = [dict(u=x["u"], h=x["h"], v=x.get("v", ""), r=x.get("r", "prueba"), activo=x.get("activo", True)) for x in json.load(open(rj, encoding="utf-8"))]
+                break
+            except Exception as e:
+                print("  aviso: usuarios.json ilegible:", e)
+    if not usuarios and os.path.exists(ruta_u):
         for fila in csv.reader(l for l in open(ruta_u, encoding="utf-8") if l.strip() and not l.startswith("#")):
             if fila and fila[0] != "usuario" and len(fila) >= 2:
-                usuarios.append(dict(u=fila[0].strip().lower(), h=fila[1].strip(), v=(fila[2].strip() if len(fila) > 2 else "")))
+                usuarios.append(dict(u=fila[0].strip().lower(), h=fila[1].strip(), v=(fila[2].strip() if len(fila) > 2 else ""), r=(fila[3].strip() if len(fila) > 3 else "prueba")))
     pagina = PLANTILLA.replace("__USUARIOS__", json.dumps(usuarios)).replace("__TITULO__", _h.escape(titulo)).replace("__HORA__", _h.escape(hora)) \
                       .replace("__REPORTE__", _h.escape(reporte)) \
                       .replace("__VER__", datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d%H%M%S"))
@@ -1605,6 +1613,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="fila"><button class="btn" id="b_reset">Restablecer ajustes</button></div>
 <h3>Sesión</h3>
 <div class="fila"><span id="aj_sesion" class="nota" style="flex:1;align-self:center"></span><button class="btn" id="b_salir">Cerrar sesión</button></div>
+<div class="fila"><button class="btn prim" id="b_admin" hidden style="flex:1">Administrar usuarios ›</button></div>
 <h3>Términos de uso</h3>
 <div class="fila"><button class="btn" id="b_terminos">Ver términos y privacidad</button></div>
 <h3>Acerca de</h3>
@@ -1661,12 +1670,12 @@ function valor(gr, lat, lon) {
 }
 
 // --- acceso con usuario y clave ---
-const USUARIOS = __USUARIOS__;
+let USUARIOS = __USUARIOS__;
 const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const hashClave = async (u, c) => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pelagia|" + u + "|" + c));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
 const usuarioDe = s => s && USUARIOS.find(x => x.u === s.u && x.h === s.h);
-const sesionOk = () => { if (!USUARIOS.length) return true; const u = usuarioDe(leer("sesion", null)); return !!u && !(u.v && hoyISO() > u.v); };
+const sesionOk = () => { if (!USUARIOS.length) return true; const u = usuarioDe(leer("sesion", null)); return !!u && u.activo !== false && !(u.v && hoyISO() > u.v); };
 const fechaLarga = f => { const m = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], p = f.split("-"); return (+p[2]) + " " + m[+p[1] - 1] + " " + p[0]; };
 if (!sesionOk()) { const s = usuarioDe(leer("sesion", null)); $("login").hidden = false;
   if (s && s.v) $("l_msg").textContent = "Tu acceso de prueba venció el " + fechaLarga(s.v) + "."; }
@@ -1674,9 +1683,18 @@ $("f_login").addEventListener("submit", async e => { e.preventDefault();
   const u = $("l_usu").value.trim().toLowerCase(), h = await hashClave(u, $("l_cla").value);
   const x = USUARIOS.find(y => y.u === u && y.h === h);
   if (!x) { $("l_msg").textContent = "Usuario o clave incorrectos."; return; }
+  if (x.activo === false) { $("l_msg").textContent = "Este usuario está dado de baja."; return; }
   if (x.v && hoyISO() > x.v) { $("l_msg").textContent = "Este acceso de prueba venció el " + fechaLarga(x.v) + "."; return; }
   guardar("sesion", {u: x.u, h: x.h}); $("login").hidden = true; $("l_cla").value = "";
-  if (!leer("terminos", 0)) setTimeout(() => abrir("h_terms"), 300); });
+  if (!leer("terminos", 0)) setTimeout(() => abrir("h_terms"), 300); pintaSesion(); });
+// lista de usuarios al dia (la cambia el administrador): si el acceso ya no vale, se cierra la sesion
+fetch("usuarios.json?r=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(L => {
+  if (!Array.isArray(L) || !L.length) return; USUARIOS = L; pintaSesion();
+  if (!sesionOk() && $("login").hidden) { const s = usuarioDe(leer("sesion", null));
+    try { localStorage.removeItem("pelagia_sesion"); } catch (e) {}
+    cerrar(); $("login").hidden = false;
+    $("l_msg").textContent = !s ? "Tu clave cambió o tu acceso fue retirado. Entra de nuevo." : s.activo === false ? "Este usuario está dado de baja." : "Tu acceso de prueba venció el " + fechaLarga(s.v) + "."; }
+}).catch(() => {});
 
 // --- ajustes (unidades, lancha, profundidades, pantalla) ---
 const NIVELES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000];
@@ -1711,8 +1729,11 @@ $("b_aj2").addEventListener("click", () => abrir("h_aj"));
 $("b_terminos").addEventListener("click", () => abrir("h_terms"));
 $("b_acepto").addEventListener("click", () => { guardar("terminos", 1); cerrar(); iniciaCred(); });
 if (!leer("terminos", 0) && sesionOk()) setTimeout(() => abrir("h_terms"), 400);
-{ const s = usuarioDe(leer("sesion", null)); $("aj_sesion").textContent = s ? s.u + (s.v ? " · vence " + fechaLarga(s.v) : "") : (USUARIOS.length ? "" : "Acceso libre");
-  $("b_salir").hidden = !USUARIOS.length;
+function pintaSesion() { const s = usuarioDe(leer("sesion", null)); $("aj_sesion").textContent = s ? s.u + (s.v ? " · vence " + fechaLarga(s.v) : "") : (USUARIOS.length ? "" : "Acceso libre");
+  $("b_salir").hidden = !USUARIOS.length; $("b_admin").hidden = !(s && s.r === "admin") || /claude\.ai|claudeusercontent/.test(location.hostname); }
+pintaSesion();
+$("b_admin").addEventListener("click", () => { location.href = "admin.html"; });
+{
   $("b_salir").addEventListener("click", () => { try { localStorage.removeItem("pelagia_sesion"); } catch (e) {} location.reload(); }); }
 $("b_mas").addEventListener("click", () => abrir("h_rep"));
 $("b_chip").addEventListener("click", () => abrir("h_rep"));

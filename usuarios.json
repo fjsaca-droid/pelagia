@@ -1,0 +1,30 @@
+[
+ {
+  "u": "javier",
+  "h": "cbc2bc7a7bcf857034a09a8f4b97a4de7b7ebb37ef6af366288e27e305344ba3",
+  "v": "",
+  "r": "admin",
+  "activo": true
+ },
+ {
+  "u": "prueba1",
+  "h": "f927dd4b54bda792a2e717ed1afb4d862a3e7a958f590429466dffb89e9a6682",
+  "v": "2026-12-18",
+  "r": "prueba",
+  "activo": true
+ },
+ {
+  "u": "prueba2",
+  "h": "022584f158ee9cdd13b242f9cc86fb1ec6d68135104efdc7692b3e21a13a38bc",
+  "v": "2026-12-18",
+  "r": "prueba",
+  "activo": true
+ },
+ {
+  "u": "prueba3",
+  "h": "d1a6921f4dc75cef569633e6e4997295c54f57122d4c2466f3bb7bf170aaa81d",
+  "v": "2026-12-18",
+  "r": "prueba",
+  "activo": true
+ }
+]
