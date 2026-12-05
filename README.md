@@ -8,6 +8,16 @@ corrientes, profundidades, cortes de temperatura y navegación con GPS. Funciona
   (`.github/workflows/reporte.yml`). Para correrlo a mano: pestaña **Actions** → *Reporte diario Pelagia* → *Run workflow*.
 - **Código:** `codigo/pelagia.py`. Puntos propios en `codigo/puntos.csv`, zonas en `codigo/zonas.csv`.
 
-Datos: NOAA CoastWatch (ACSPO, MUR, Sentinel-3/Copernicus), NOAA GFS y WaveWatch III (vía PacIOOS), NOAA AOML,
-NOAA ETOPO 2022. Costa, esteros y marcas náuticas © colaboradores de OpenStreetMap / OpenSeaMap (ODbL).
-Ayuda para pescar: no usar como equipo de navegación.
+## Datos y licencias
+
+- **NOAA** (CoastWatch ACSPO, MUR, Geo-polar Blended, altimetría; GFS y WaveWatch III vía PacIOOS; AOML; RTOFS; ETOPO 2022): dominio público. Pelagia no está afiliada ni respaldada por NOAA.
+- **Copernicus Sentinel-3** (clorofila): *Contains modified Copernicus Sentinel data* del año de cada reporte.
+- **OpenStreetMap / OpenSeaMap**: costa, esteros, marcas náuticas y fronteras marítimas contienen información de
+  OpenStreetMap, disponible en https://www.openstreetmap.org/copyright bajo la
+  [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+  Los datos derivados `costa.json`, `zee.json`, `codigo/tierra*.geojson`, `codigo/agua.geojson` y `codigo/marcas.json`
+  se distribuyen bajo la misma licencia ODbL.
+- **Límites de aguas** (`zee.json`): aproximados por equidistancia a partir de las fronteras marítimas de OSM (paquete geo-maps); no son oficiales.
+- **Leaflet** 1.9.4: licencia BSD-2 (aviso incluido en `lib/leaflet.js`).
+
+Ayuda para pescar: no usar como equipo de navegación. Ver términos de uso dentro de la app (Ajustes › Términos de uso).

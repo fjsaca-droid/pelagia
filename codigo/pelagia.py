@@ -48,13 +48,13 @@ PUERTOS = {
     "Quepos (CR)": (9.42, -84.17),
 }
 
-# Recuadro "El Salvador" igual al de Terrafin: 11°50'-13°50'N, 88°20'-90°20'W
+# Recuadro de El Salvador para la escala de colores: 11°50'-13°50'N, 88°20'-90°20'W
 ZOOM_SV = (11 + 50 / 60, 13 + 50 / 60, -(90 + 20 / 60), -(88 + 20 / 60))
 
 RADIO_NM = 80  # millas nauticas desde La Libertad donde se busca el corte
 
 # ---- Fuentes NOAA ERDDAP ----
-# Principal: pase de la tarde (como Terrafin), 2 km. Respaldo: MUR sin nubes (mas suavizado).
+# Principal: pase de la tarde, 2 km. Respaldo: MUR sin nubes (mas suavizado).
 SST = dict(server="https://coastwatch.noaa.gov/erddap", ds="noaacwLEOACSPOSSTL3SnrtPMDay",
            var="sea_surface_temperature", dims=3, stride=2, dias=1)
 SST_SIN_NUBES = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="jplMURSST41",
@@ -1433,6 +1433,9 @@ h3{font-size:17px;margin:18px 0 6px}
 .wp .acc .btn{flex:1}
 .imgs img{width:100%;border-radius:10px;margin:6px 0;background:#fff}
 .nota{color:var(--mute);font-size:13px}
+.nota a{color:var(--acc)}
+.terms{padding-left:18px;margin:6px 0;line-height:1.45;font-size:15px}.terms li{margin:6px 0}
+
 .seg3{grid-template-columns:repeat(3,1fr)}.seg3 button{min-height:48px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font-size:15px;cursor:pointer}
@@ -1491,6 +1494,19 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <img src="clorofila.png?v=__VER__" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=__VER__" alt="Temperatura regional" loading="lazy"></div>
 
 </section>
+<section class="hoja" id="h_terms" aria-label="Términos de uso" role="dialog">
+<div class="asa"><h2>Antes de usar Pelagia</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<ul class="terms">
+<li><b>No es equipo de navegación.</b> Usa siempre las cartas oficiales, tu GPS/plotter y buen juicio marinero. Posiciones, rumbos, tiempos y combustible son aproximados.</li>
+<li><b>Datos tal cual.</b> La información viene de satélites y modelos públicos; puede tener errores, nubes o días de atraso. El pronóstico y las zonas probables (IA) son estimaciones, no garantías de pesca.</li>
+<li><b>Tu responsabilidad.</b> Revisa el clima y el estado del mar antes de salir. Cumple las leyes de pesca, licencias, tallas y vedas. Las zonas pueden caer en aguas de otro país (se necesita permiso) o en áreas protegidas.</li>
+<li><b>Límites aproximados.</b> Las fronteras marítimas y la zona de municiones que muestra Pelagia son aproximadas y no oficiales.</li>
+<li><b>Privacidad.</b> Pelagia no pide cuenta ni recoge datos personales. Tu posición GPS, waypoints y ajustes se quedan solo en tu teléfono.</li>
+<li><b>Sin afiliación.</b> Pelagia es independiente: no está afiliada a NOAA, Copernicus, OpenStreetMap ni a otras apps de pesca.</li>
+</ul>
+<p class="nota">Al usar Pelagia aceptas estos términos. Pelagia se ofrece sin garantía y no se hace responsable por daños derivados de su uso.</p>
+<div class="fila"><button class="btn prim" id="b_acepto" style="flex:1">Entendido</button></div>
+</section>
 <section class="hoja" id="h_aj" aria-label="Ajustes" role="dialog">
 <div class="asa"><h2>Ajustes</h2><button data-cierra aria-label="Cerrar">×</button></div>
 <h3 style="margin-top:4px">Sin señal</h3>
@@ -1520,12 +1536,16 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <h3>Restablecer</h3>
 <p class="nota" style="margin:0">Vuelve a los ajustes de fábrica. Tus waypoints no se borran.</p>
 <div class="fila"><button class="btn" id="b_reset">Restablecer ajustes</button></div>
+<h3>Términos de uso</h3>
+<div class="fila"><button class="btn" id="b_terminos">Ver términos y privacidad</button></div>
 <h3>Acerca de</h3>
 <div class="acerca"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt="Pelagia"></div>
 <p>Cartas satelitales de pesca del Pacífico de Centroamérica: temperatura, clorofila, nubes, profundidades, viento, olas y corrientes. Se actualiza cada mañana.</p>
 <h4 style="margin:12px 0 4px">Fuentes de datos</h4>
-<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: Contains modified Copernicus Sentinel data (NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Costa y esteros: © colaboradores de OpenStreetMap (ODbL). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Altimetría: NOAA CoastWatch (Jason, Sentinel, CryoSat, SARAL), sin la tendencia regional. Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía, y mejorará con capturas reales.
-Marcas náuticas: © colaboradores de OpenStreetMap / OpenSeaMap (ODbL). Ayuda para pescar: no usar como equipo de navegación.</p>
+<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: contains modified Copernicus Sentinel data <span class="anio_chl">2026</span> (procesado por NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Altimetría: NOAA CoastWatch (Jason, Sentinel, CryoSat, SARAL), sin la tendencia regional. Los datos de NOAA son de dominio público; Pelagia no está afiliada ni respaldada por NOAA, la Unión Europea ni OpenStreetMap.</p>
+<p class="nota">Costa, esteros, marcas náuticas y fronteras marítimas: contiene información de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© colaboradores de OpenStreetMap</a> / OpenSeaMap, disponible bajo la <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Los datos derivados que usa Pelagia (costa.json, zee.json, marcas) se ofrecen bajo la misma licencia.</p>
+<p class="nota">Límites de aguas entre países: aproximados por equidistancia, no son límites oficiales. Zona de municiones: posición aproximada; confírmala en una carta náutica oficial.</p>
+<p class="nota">Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía. Mapa: Leaflet (BSD).</p>
 <p class="nota">Actualizado __HORA__</p>
 </section>
 </div>
@@ -1592,18 +1612,31 @@ document.querySelectorAll(".hoja").forEach(h => { let y0 = null;
   h.addEventListener("touchend", e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) cerrar(); y0 = null; }, {passive: true}); });
 $("b_capas").addEventListener("click", () => abrir("h_capas"));
 $("b_aj2").addEventListener("click", () => abrir("h_aj"));
+$("b_terminos").addEventListener("click", () => abrir("h_terms"));
+$("b_acepto").addEventListener("click", () => { guardar("terminos", 1); cerrar(); iniciaCred(); });
+if (!leer("terminos", 0)) setTimeout(() => abrir("h_terms"), 400);
 $("b_mas").addEventListener("click", () => abrir("h_rep"));
 $("b_chip").addEventListener("click", () => abrir("h_rep"));
 
 const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoomControl: false, attributionControl: false});
 if (matchMedia("(pointer:fine)").matches) L.control.zoom({position: "topright"}).addTo(mapa);
 // escala en millas nauticas
+// creditos al abrir (se esconden a los 5 s o al mover el mapa; siguen en Ajustes > Acerca de)
+const cred = L.control({position: "bottomleft"});
+cred.onAdd = () => { const d = L.DomUtil.create("div", "creditos-ctl");
+  d.innerHTML = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL) · NOAA · Copernicus Sentinel <span class="anio_chl">2026</span>';
+  L.DomEvent.disableClickPropagation(d); return d; };
+const quitaCred = () => { const d = document.querySelector(".creditos-ctl"); if (d) d.classList.add("fuera"); };
+let credIni = false;
+const iniciaCred = () => { if (credIni) return; credIni = true; setTimeout(quitaCred, 5000);
+  mapa.once("dragstart click", quitaCred); $("mapa").addEventListener("wheel", quitaCred, {once: true, passive: true}); };
 // boton "Acerca de" (fuentes y creditos)
 const info = L.control({position: "bottomleft"});
 info.onAdd = () => { const b = L.DomUtil.create("button", "infobtn"); b.type = "button"; b.setAttribute("aria-label", "Ajustes");
   b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>';
   L.DomEvent.disableClickPropagation(b); b.addEventListener("click", () => abrir("h_aj")); return b; };
 info.addTo(mapa);
+cred.addTo(mapa);
 const escalaMN = L.control({position: "bottomright"});
 escalaMN.onAdd = () => { const d = L.DomUtil.create("div", "escala-mn"); d.innerHTML = "<span></span>"; return d; };
 escalaMN.addTo(mapa);
@@ -1620,9 +1653,15 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
              fetch("costa.json?e=" + FIJO).then(r => r.json()).catch(() => ({}))]).then(([C, D, COSTA]) => {
   C.tierra = COSTA.tierra; C.agua = COSTA.agua;
   const ESP = C.especies || {};
+  let ZEE = null; const capaZee = L.layerGroup();
+  const paisEn = ll => { if (!ZEE) return null; const g = ZEE.grid, i = Math.round((ll.lat - g.lat0) / g.dlat), j = Math.round((ll.lng - g.lon0) / g.dlon);
+    if (i < 0 || j < 0 || i >= g.nlat || j >= g.nlon) return null; const v = g.v[i * g.nlon + j]; return v < 0 ? null : (String(v) === ZEE.sv ? null : ZEE.nombres[v]); };
+  fetch("zee.json?e=" + FIJO).then(r => r.json()).then(z => { ZEE = z;
+    L.geoJSON(z.lineas, {interactive: false, style: {color: "#E8EEF2", weight: 1.6, dashArray: "2 6", opacity: 0.85}}).addTo(capaZee); reporteDesde(); }).catch(() => {});
   let espIA = ESP[leer("ia", "")] ? leer("ia", "") : null;
   const capaHot = L.layerGroup();
   if (C.fechas) $("chip_f").textContent = "datos " + fechaCorta(C.fechas.sst);
+  if (C.fechas && C.fechas.chl) document.querySelectorAll(".anio_chl").forEach(s => s.textContent = C.fechas.chl.slice(0, 4));
   // profundidades: se cargan solo cuando hacen falta (zoom cercano, capa Fondo o al tocar el mapa)
   let PROF = null, cargandoProf = null;
   const cargarProf = () => cargandoProf || (cargandoProf = fetch("prof.json?e=" + FIJO).then(r => r.json()).then(P => {
@@ -1631,6 +1670,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   mapa.setMaxBounds(todo.pad(0.05));
   mapa.setMinZoom(Math.max(4, mapa.getBoundsZoom(todo, false) - 0.25));
   mapa.fitBounds(leer("vista", null) || C.zoom_inicial); pintaEscala();
+  if (leer("terminos", 0)) iniciaCred();
   mapa.on("moveend", () => { const b = mapa.getBounds(); guardar("vista", [[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]); });
   mapa.createPane("datos").style.zIndex = 350;
   mapa.createPane("tierra").style.zIndex = 390;
@@ -1733,6 +1773,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const capaCortesColor = L.geoJSON(C.cortes_color || null, {style: f => ({color: "#7CFFB2", weight: [2, 1.5, 2.2, 3.2][(f.properties && f.properties.c) || 2], dashArray: "7 5", opacity: 0.95}),
     onEachFeature: (f, l) => l.bindTooltip("Corte de color del agua (verde a azul)", {sticky: true})});
   sobre.cortes_color = ["Cortes de color del agua", capaCortesColor, false];
+  sobre.zee = ["Límites de aguas entre países (aprox.)", capaZee, true];
   const capaRem = L.layerGroup();
   const armarRem = (lineas, centros) => { capaRem.clearLayers();
     if (lineas) L.geoJSON(lineas, {interactive: false, style: f => { const v = f.properties.cm;
@@ -1743,7 +1784,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   armarRem(C.alt_lineas, C.remolinos);
   if ((C.remolinos || []).length || (C.alt_lineas && C.alt_lineas.features.length)) sobre.remolinos = ["Remolinos (altimetría)", capaRem, false];
   sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fillOpacity: 0.12, interactive: false})
-      .bindTooltip(esc(z.nombre), {permanent: true, direction: "center", className: "zona"}))), true];
+      .bindTooltip(esc(z.nombre) + (/munici|ammunition/i.test(z.nombre) ? " (aprox.)" : ""), {permanent: true, direction: "center", className: "zona"}))), true];
   sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
       .bindTooltip(esc(p.nombre), {permanent: true, direction: "right", offset: [10, 0], className: "punto"}))), true];
   sobre.marcas = ["Marcas náuticas (OpenSeaMap)", L.layerGroup(C.marcas.map(m => L.circleMarker([m.lat, m.lon], {radius: 5, color: "#000", weight: 1, fillColor: m.color, fillOpacity: 1, interactive: false}))), false];
@@ -1814,6 +1855,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (w) extra.push("viento " + fV(w.vel) + " del " + rumboTxt(w.hacia + 180));
     if (ol != null) extra.push("olas " + fOla(ol));
     if (cr) extra.push("corriente " + fV(cr.vel, 1) + " al " + rumboTxt(cr.hacia));
+    const pz = paisEn(ll); if (pz) extra.push("aguas de " + pz + " (aprox.)");
     if (D.alt) { const a = valor(D.alt, ll.lat, ll.lng); if (a != null && Math.abs(a) >= 4) extra.push("mar " + (a > 0 ? "+" : "−") + Math.abs(a).toFixed(0) + " cm, remolino " + (a > 0 ? "caliente" : "frío")); }
     if (D.alt) { const a = valor(D.alt, ll.lat, ll.lng); if (a != null && Math.abs(a) >= 4) extraAlt = (a > 0 ? "loma +" : "hoyo −") + Math.abs(a).toFixed(0) + " cm (remolino " + (a > 0 ? "caliente" : "frío") + ")"; }
     if (espIA && D.ia && D.ia[espIA]) { const s = valor(D.ia[espIA], ll.lat, ll.lng); if (s != null) partes.push(ESP[espIA] + (s < 50 ? " poco probable" : " " + (s >= 99.5 ? "top 1%" : "top " + Math.ceil(100 - s) + "%"))); }
@@ -1972,6 +2014,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       let p = valor(D.prof_fina, h.ll.lat, h.ll.lng); if (p == null) p = valor(D.prof, h.ll.lat, h.ll.lng); if (p != null && p > 0) m.push(fP(p));
       let dc = null; (C.cortes.features || []).forEach(f => f.geometry.coordinates.forEach(([x, y]) => { const d = distRumbo(h.ll, L.latLng(y, x))[0]; if (dc == null || d < dc) dc = d; }));
       if (dc != null && dc < 8) m.push(dc < 1 ? "sobre un corte" : "corte a " + dc.toFixed(0) + " mn");
+      const pz = paisEn(h.ll); if (pz) { m.push("⚠ aguas de " + pz + " (aprox.): necesitas permiso de ese país"); h.pais = pz; }
       h.motivos = m; });
     return out;
   }
@@ -2209,6 +2252,9 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 .leaflet-tooltip.zona{color:#FFB347;font-weight:600}
 .leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
+.creditos-ctl{background:rgba(7,19,31,.85);color:#C9D7DF;font-size:11px;line-height:1.3;padding:4px 8px;border-radius:8px;margin:0 0 4px 10px!important;transition:opacity .6s;max-width:60vw}
+.creditos-ctl a{color:#3DD6D0}.creditos-ctl.fuera{opacity:0;pointer-events:none}
+body.sol .creditos-ctl{background:#fff;color:#000}
 .infobtn{width:44px;height:44px;margin:0 0 6px 10px!important;border-radius:50%;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}.infobtn svg{width:22px;height:22px}
 body.sol .infobtn{background:#fff;color:#000;border-color:#000}
 .escala-mn{text-align:center;border:2px solid #000;border-top:0;background:rgba(255,255,255,.85);color:#000;font-size:12px;font-weight:600;padding:0 4px;height:18px;line-height:16px;margin:0 10px 6px 0!important;box-sizing:border-box;white-space:nowrap}
@@ -2326,7 +2372,7 @@ def main():
     sst_cortes = sst_solo_obs if (not es_demo and relleno is not None) else sst   # los cortes solo sobre dato real
     grad, (blat, blon, btemp, bgrad) = detectar_cortes(la, lo, sst_cortes)
     sst_f = a_f(sst)
-    # escala de color ajustada a la zona de El Salvador y Guatemala (como Terrafin por region),
+    # escala de color ajustada a la zona de El Salvador y Guatemala (escala por region),
     # en pasos de medio grado para que se noten los cortes; fuera de esa zona los colores se saturan
     zona = (la[:, None] >= ZOOM_SV[0] - 0.5) & (la[:, None] <= ZOOM_SV[1] + 0.5) & (lo[None, :] >= ZOOM_SV[2] - 1.5) & (lo[None, :] <= ZOOM_SV[3] + 0.5)
     vals = sst_f[zona & ~np.isnan(sst_f)]
