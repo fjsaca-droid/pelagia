@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "37 10 * * *"   # 4:37 am hora de El Salvador
     - cron: "37 15 * * *"   # 9:37 am: por si NOAA no respondio temprano
+    - cron: "37 18 * * *"   # 12:37 pm: temperatura de hoy (GOES) mas reciente
     - cron: "37 21 * * *"   # 3:37 pm
   workflow_dispatch: {}      # tambien se puede correr a mano desde la pestana Actions
 permissions:

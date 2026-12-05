@@ -1041,6 +1041,59 @@ def sst_fina(fecha, atras):
     return la, lo, base, relleno
 
 
+GOES = ("https://coastwatch.pfeg.noaa.gov/erddap", "goes_west")   # GOES-West (G-18), temperatura cada hora, ~2 km, con pocas horas de atraso
+
+
+def sst_goes(ref=None, horas=14, stride=2):
+    """Temperatura de HOY del satelite geoestacionario GOES (una imagen cada hora).
+    Junta las ultimas `horas` horas (mediana de los pixeles de mejor calidad) y la ajusta al nivel del pase de la tarde
+    (`ref` = (la, lo, sst_c)) para que los colores sean comparables. Devuelve (la, lo, sst_c, relleno, hora_ultima, n_horas)."""
+    a0, a1, o0, o1 = ZONA_SST_FINA
+    t0 = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=horas)).strftime("%Y-%m-%dT%H:00:00Z")
+    texto, ultimo = None, None
+    for lat_q in (f"({a0}):{stride}:({a1})", f"({a1}):{stride}:({a0})"):
+        q = ",".join(f"{v}[({t0}):1:(last)][{lat_q}][({o0}):{stride}:({o1})]" for v in ("sea_surface_temperature", "quality_level"))
+        url = f"{GOES[0]}/griddap/{GOES[1]}.csv?{q}".replace("[", "%5B").replace("]", "%5D")
+        for intento in range(3):
+            try:
+                texto = urllib.request.urlopen(url, timeout=240).read().decode(); break
+            except urllib.error.HTTPError as e:
+                ultimo = e; break
+            except Exception as e:
+                ultimo = e; import time; time.sleep(15 * (intento + 1))
+        if texto:
+            break
+    if not texto:
+        raise RuntimeError(f"No se pudo bajar GOES: {ultimo}")
+    filas = list(csv.reader(io.StringIO(texto)))[2:]
+    lats = np.array(sorted({float(f[1]) for f in filas})); lons = np.array(sorted({float(f[2]) for f in filas}))
+    tiempos = sorted({f[0] for f in filas})
+    li = {v: i for i, v in enumerate(lats)}; lj = {v: j for j, v in enumerate(lons)}; ti = {v: k for k, v in enumerate(tiempos)}
+    cubo = np.full((len(tiempos), len(lats), len(lons)), np.nan)
+    for f in filas:
+        if f[3] in ("NaN", "") or f[4] != "5":      # solo la mejor calidad (sin nubes ni bordes de nube)
+            continue
+        cubo[ti[f[0]], li[float(f[1])], lj[float(f[2])]] = float(f[3])
+    with np.errstate(all="ignore"):
+        import warnings; warnings.simplefilter("ignore", RuntimeWarning)
+        g = np.nanmedian(cubo, axis=0)
+        horas_con = int(np.sum(np.any(~np.isnan(cubo), axis=(1, 2))))
+    if np.sum(~np.isnan(g)) < 300:
+        raise RuntimeError("GOES: casi todo nublado en las ultimas horas")
+    sesgo = 0.0
+    relleno = np.zeros(g.shape, dtype=bool)
+    if ref is not None:
+        r = _bilineal(ref, lats, lons)
+        d = g - r; ok = ~np.isnan(d)
+        if ok.sum() > 300:
+            sesgo = float(np.median(d[ok]))
+            g = g - sesgo                                 # mismo nivel que el pase de la tarde; GOES aporta la forma de hoy
+        relleno = np.isnan(g) & ~np.isnan(r)
+        g = np.where(relleno, r, g)
+    print(f"  GOES: {horas_con} horas con datos, ultima {tiempos[-1]}, ajuste {sesgo:+.2f} °C, cubre {100 * (1 - relleno.mean()):.0f}%")
+    return lats, lons, g, relleno, tiempos[-1], horas_con
+
+
 def chl_dia(fecha, dias=3):
     """Clorofila: promedio de Sentinel-3A y 3B de los ultimos `dias` dias hasta la fecha (menos huecos de nubes)."""
     f0 = datetime.date.fromisoformat(fecha)
@@ -1284,7 +1337,7 @@ def _vec_json(lats, lons, u, v):
 
 
 def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, reporte, titulo, hora, fuente_sst,
-                        bati_fina=None, cortes_fc=None, fechas=None, mar=None, relleno=None, marcos=None, cortes_chl=None, ia=None, alt=None, sst_fina_=None):
+                        bati_fina=None, cortes_fc=None, fechas=None, mar=None, relleno=None, marcos=None, cortes_chl=None, ia=None, alt=None, sst_fina_=None, goes_=None):
     """Escribe index.html y lo que cambia cada dia: capa_*.png, datos.json, capas.json."""
     import json
     la, lo, sst = sst_t
@@ -1303,6 +1356,12 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     datos = {"sst": _grilla_json(la, lo, a_f(sst), 1), "chl": _grilla_json(la2, lo2, chl, 2)}
     if sst_fina_ is not None:
         datos["sst_fino"] = _grilla_json(sst_fina_[0], sst_fina_[1], a_f(sst_fina_[2]), 1)
+    if goes_ is not None:   # temperatura de hoy (GOES, cada hora), ajustada al pase de la tarde
+        lg, og, gg, rg, tg, nh = goes_
+        _png_capa(rell(a_f(gg)), os.path.join(carpeta, "capa_goes.png"), CMAP_T, fmin, fmax, relleno=rg, fino=4)
+        capas_img["goes"] = dict(archivo="capa_goes.png", limites=_limites(lg, og))
+        datos["goes"] = _grilla_json(lg, og, a_f(gg), 1)
+        fechas = dict(fechas or {}); fechas["goes"] = tg; fechas["goes_horas"] = nh
     if sst_n is not None:
         ln, lon_n, gn = sst_n
         _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), CMAP_T, fmin, fmax, fino=2)
@@ -1354,6 +1413,7 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
         fechas=fechas or {},
         leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado(CMAP_T, 24)),
                   "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado(CMAP_T, 24)),
+                  "goes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado(CMAP_T, 24)),
                   "chl": dict(bajo="0.05 mg/m³", alto="5 mg/m³", grad=degradado("viridis")),
                   "fondo": dict(bajo="20 000 ft", alto="0 ft", grad="#04122B, #0B3D7A, #1F7BB8, #58B9D8, #BDEBF2"),
                   "olas": dict(bajo="0 ft", alto="12 ft", grad=degradado("YlGnBu")),
@@ -1715,7 +1775,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="acerca"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt="Pelagia"></div>
 <p>Cartas satelitales de pesca del Pacífico de Centroamérica: temperatura, clorofila, nubes, profundidades, viento, olas y corrientes. Se actualiza cada mañana.</p>
 <h4 style="margin:12px 0 4px">Fuentes de datos</h4>
-<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: contains modified Copernicus Sentinel data <span class="anio_chl">2026</span> (procesado por NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Color real: imágenes de NASA GIBS (Global Imagery Browse Services), VIIRS NOAA-20. Altimetría: NOAA CoastWatch (Jason, Sentinel, CryoSat, SARAL), sin la tendencia regional. Los datos de NOAA son de dominio público; Pelagia no está afiliada ni respaldada por NOAA, la Unión Europea ni OpenStreetMap.</p>
+<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: contains modified Copernicus Sentinel data <span class="anio_chl">2026</span> (procesado por NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Temperatura de hoy: NOAA GOES-West (ACSPO, por hora), ajustada al nivel del pase de la tarde. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Color real: imágenes de NASA GIBS (Global Imagery Browse Services), VIIRS NOAA-20. Altimetría: NOAA CoastWatch (Jason, Sentinel, CryoSat, SARAL), sin la tendencia regional. Los datos de NOAA son de dominio público; Pelagia no está afiliada ni respaldada por NOAA, la Unión Europea ni OpenStreetMap.</p>
 <p class="nota">Costa, esteros, marcas náuticas y fronteras marítimas: contiene información de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© colaboradores de OpenStreetMap</a> / OpenSeaMap, disponible bajo la <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Los datos derivados que usa Pelagia (costa.json, zee.json, marcas) se ofrecen bajo la misma licencia.</p>
 <p class="nota">Límites de aguas entre países: aproximados por equidistancia, no son límites oficiales. Zona de municiones: posición aproximada; confírmala en una carta náutica oficial.</p>
 <p class="nota">Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía. Mapa: Leaflet (BSD).</p>
@@ -1950,7 +2010,10 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   // --- capas base: botones grandes ---
   const NOMBRES = {sst: ["Temperatura", "pase de la tarde"], nubes: ["Sin nubes", "promedio de temperatura"], chl: ["Clorofila", "color del agua"],
     fondo: ["Fondo", "relieve y profundidad"], olas: ["Olas", "altura en pies, mediodía"], alt: ["Altimetría", "remolinos (altura del mar)"],
-    real: ["Color real", "foto del satélite (NASA)"]};
+    real: ["Color real", "foto del satélite (NASA)"], goes: ["Hoy (GOES)", "temperatura de hoy, por hora"]};
+  const horaGoes = () => { const f = C.fechas && C.fechas.goes; if (!f) return ""; const d = new Date(f);
+    const h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? " am" : " pm"); };
+  if (C.fechas && C.fechas.goes) NOMBRES.goes[1] = "hoy hasta las " + horaGoes();
   const base = {};
   // NASA GIBS: VIIRS (NOAA-20); si esa capa no responde, se cambia a MODIS Terra o VIIRS S-NPP
   const GIBS_CAPAS = ["VIIRS_NOAA20_CorrectedReflectance_TrueColor", "MODIS_Terra_CorrectedReflectance_TrueColor", "VIIRS_SNPP_CorrectedReflectance_TrueColor"];
@@ -1974,12 +2037,12 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     d.querySelector(".barra").style.background = "linear-gradient(90deg," + l.grad + ")";
     const s = d.querySelectorAll(".ext span"), k = C.leyendas[actual] ? actual : "sst";
     const conv = x => { const n = parseFloat(String(x).replace(/\s/g, "")); if (isNaN(n)) return x;
-      if (k === "sst" || k === "nubes") return fT(n, n % 1 ? 1 : 0); if (k === "fondo") return fPc(n * 0.3048); if (k === "olas") return fOla(n).replace(".0", ""); return x; };
+      if (k === "sst" || k === "nubes" || k === "goes") return fT(n, n % 1 ? 1 : 0); if (k === "fondo") return fPc(n * 0.3048); if (k === "olas") return fOla(n).replace(".0", ""); return x; };
     s[0].textContent = conv(l.bajo); s[2].textContent = conv(l.alto);
     s[1].textContent = l.pasos && l.pasos.length > 1 ? "cada " + (AJ.t === "C" ? ((l.pasos[1] - l.pasos[0]) / 1.8).toFixed(2) + "°" : (l.pasos[1] - l.pasos[0]) + "°") : ""; };
-  const seg = $("seg_base"), PRINC = ["sst", "chl", "real", "fondo"];
+  const seg = $("seg_base"), PRINC = ["sst", "goes", "chl", "real"];
   const pintaSeg = () => document.querySelectorAll("#seg_base button,#seg_base2 button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
-  for (const k of ["sst", "chl", "real", "fondo", "olas", "nubes", "alt"]) { if (!base[k]) continue;
+  for (const k of ["sst", "goes", "chl", "real", "fondo", "olas", "nubes", "alt"]) { if (!base[k]) continue;
     const b = document.createElement("button"); b.dataset.k = k; b.innerHTML = "<span></span><small></small>";
     b.firstChild.textContent = NOMBRES[k][0]; b.lastChild.textContent = NOMBRES[k][1];
     b.addEventListener("click", () => { ponerBase(k); cerrar(); });
@@ -2009,7 +2072,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (encK && encK !== actual && encima[encK]) encima[encK].forEach(c => c.setOpacity(opac / 100).addTo(mapa));
     $("seg_enc").querySelectorAll("button").forEach(b => { const on = (b.dataset.k || null) === (encK && encK !== actual ? encK : null);
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); };
-  [["", "Nada"], ...["sst", "chl", "fondo", "olas", "nubes", "alt"].filter(k => base[k]).map(k => [k, NOMBRES[k][0]])].forEach(([k, n]) => {
+  [["", "Nada"], ...["sst", "goes", "chl", "fondo", "olas", "nubes", "alt"].filter(k => base[k]).map(k => [k, NOMBRES[k][0]])].forEach(([k, n]) => {
     const b = document.createElement("button"); b.dataset.k = k; b.textContent = n; b.style.minHeight = "48px";
     b.addEventListener("click", () => { encK = k || null; guardar("encima", encK); if (encK === "fondo") cargarProf(); ponerEnc(); });
     $("seg_enc").appendChild(b); });
@@ -2171,11 +2234,12 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const mira = L.circleMarker([0, 0], {radius: 9, color: "#fff", weight: 3, fill: false, interactive: false});
   let extraAlt = null;
   const textoPunto = ll => { extraAlt = null;
-    const t = actual === "nubes" ? valor(D.nubes, ll.lat, ll.lng) : tSst(D, ll.lat, ll.lng), c = valor(D.chl, ll.lat, ll.lng);
+    const tg = actual === "goes" && D.goes ? valor(D.goes, ll.lat, ll.lng) : null;
+    const t = actual === "nubes" ? valor(D.nubes, ll.lat, ll.lng) : tg != null ? tg : tSst(D, ll.lat, ll.lng), c = valor(D.chl, ll.lat, ll.lng);
     let p = valor(D.prof_fina, ll.lat, ll.lng); if (p == null) p = valor(D.prof, ll.lat, ll.lng);
     const [d, br] = distRumbo(pos || L.latLng(LIB.lat, LIB.lon), ll);
     const partes = [];
-    partes.push(fT(t));
+    partes.push(fT(t) + (tg != null ? " hoy" : ""));
     if (c != null) partes.push(c < 0.15 ? "agua azul" : c < 0.4 ? "verde-azul" : "agua verde");
     if (p != null && p > 0) partes.push(fP(p));
     const w = vec(D.viento, ll.lat, ll.lng), cr = vec(D.corr, ll.lat, ll.lng), ol = valor(D.olas, ll.lat, ll.lng);
@@ -2434,7 +2498,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (rems.length) add("div", "Remolinos: " + rems.slice(0, 2).map(x => (x.r.cm > 0 ? "caliente" : "frío") + " a " + x.dr[0].toFixed(0) + " mn al " + x.dr[1].toFixed(0) + "° (" + (x.r.cm > 0 ? "+" : "−") + Math.abs(x.r.cm).toFixed(0) + " cm)").join(" · ") + ". Las orillas son lo bueno.");
     pintaDonde(o, nombre);
     pintaHot(o);
-    if (C.marcoTxt) add("div", "Viendo el día " + C.marcoTxt + ".").className = "f"; else add("div", "Temperatura del " + fechaCorta(C.fechas && C.fechas.sst) + " · clorofila del " + fechaCorta(C.fechas && C.fechas.chl) + " (NOAA publica con 1 a 3 días de atraso)" + (C.fechas && C.fechas.viento ? " · viento y olas: pronóstico para hoy" : "") + ".").className = "f";
+    if (C.marcoTxt) add("div", "Viendo el día " + C.marcoTxt + ".").className = "f"; else add("div", "Temperatura del " + fechaCorta(C.fechas && C.fechas.sst) + " · clorofila del " + fechaCorta(C.fechas && C.fechas.chl) + " (NOAA publica con 1 a 3 días de atraso)" + (C.fechas && C.fechas.goes ? " · «Hoy (GOES)»: temperatura de hoy hasta las " + horaGoes() : "") + (C.fechas && C.fechas.viento ? " · viento y olas: pronóstico para hoy" : "") + ".").className = "f";
   }
   reporteDesde();
   $("b_mas").addEventListener("click", reporteDesde); $("b_chip").addEventListener("click", reporteDesde);
@@ -2468,9 +2532,9 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   // ----- linea de tiempo: dias atras, hoy y pronostico -----
   const MARCOS = (C.marcos || []).slice();
   const VACIO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-  const CLAVES = ["sst", "sst_fino", "chl", "olas", "olas_dir", "olas_per", "viento", "corr", "ia", "alt"];
+  const CLAVES = ["sst", "sst_fino", "goes", "chl", "olas", "olas_dir", "olas_per", "viento", "corr", "ia", "alt"];
   const D0 = {}; CLAVES.forEach(k => D0[k] = D[k]); const CORTES0 = C.cortes, CCOLOR0 = C.cortes_color;
-  const ORIG = {}; ["sst", "chl", "olas", "alt"].forEach(k => { const im = C.imagenes[k]; if (im) ORIG[k] = [{url: im.archivo + "?v=" + VER, lim: im.limites},
+  const ORIG = {}; ["sst", "goes", "chl", "olas", "alt"].forEach(k => { const im = C.imagenes[k]; if (im) ORIG[k] = [{url: im.archivo + "?v=" + VER, lim: im.limites},
     im.archivo2 ? {url: im.archivo2 + "?v=" + VER, lim: im.limites2} : null]; });
   // pares [capa gruesa, capa fina] del fondo y de la capa de encima
   const paresDe = k => { const out = [], b = base[k], e = encima[k] || [];
@@ -2479,12 +2543,12 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const cargaM = m => cacheM[m.datos] || (cacheM[m.datos] = fetch(m.datos + "?v=" + VER).then(r => r.json()).catch(() => ({})));
   let marcoAct = null, playT = null;
   const diaSem = f => ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][new Date(f + "T12:00:00").getDay()];
-  const NOMB = {sst: "temperatura", chl: "clorofila", olas: "olas", nubes: "sin nubes", fondo: "fondo", alt: "altimetría", real: "foto (no hay en pronóstico)"};
+  const NOMB = {sst: "temperatura", chl: "clorofila", olas: "olas", nubes: "sin nubes", goes: "temperatura de hoy (solo en Hoy)", fondo: "fondo", alt: "altimetría", real: "foto (no hay en pronóstico)"};
   async function ponerMarco(i) {
     marcoAct = i; const m = i == null ? null : TL[i];
     const lbl = $("marco_lbl");
     if (!m || m.hoy) {
-      ["sst", "chl", "olas", "alt"].forEach(k => { if (ORIG[k]) paresDe(k).forEach(par => par.forEach((c, j) => { const o = ORIG[k][j]; if (o) { c.setUrl(o.url); c.setBounds(L.latLngBounds(o.lim)); } })); });
+      ["sst", "goes", "chl", "olas", "alt"].forEach(k => { if (ORIG[k]) paresDe(k).forEach(par => par.forEach((c, j) => { const o = ORIG[k][j]; if (o) { c.setUrl(o.url); c.setBounds(L.latLngBounds(o.lim)); } })); });
       if (base.real) base.real.setUrl(gibsUrl(diaReal));
       Object.entries(IAO).forEach(([k, o]) => { o.setUrl(IAORIG[k].url); o.setBounds(L.latLngBounds(IAORIG[k].lim)); });
       CLAVES.forEach(k => D[k] = D0[k]); capaCortes.clearLayers().addData(CORTES0); C.cortes = CORTES0; C.marcoTxt = null;
@@ -2492,7 +2556,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       lbl.hidden = true;
     } else {
       const X = await cargaM(m); if (marcoAct !== i) return;
-      ["sst", "chl", "olas", "alt"].forEach(k => { const im = m.img[k]; paresDe(k).forEach(par => par.forEach((c, j) => {
+      ["sst", "goes", "chl", "olas", "alt"].forEach(k => { const im = m.img[k]; paresDe(k).forEach(par => par.forEach((c, j) => {
         if (im && j === 0) { c.setUrl(im.archivo + "?v=" + VER); c.setBounds(L.latLngBounds(im.limites)); } else c.setUrl(VACIO); })); });
       if (base.real) base.real.setUrl(m.tipo === "pronostico" ? VACIO : gibsUrl(m.fecha));
       CLAVES.forEach(k => D[k] = X[k] || null);
@@ -2501,7 +2565,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       C.marcoTxt = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóstico: temperatura del modelo ajustada al satélite, viento, olas y corrientes)" : " (satélite)");
       capaCortesColor.clearLayers(); if (X.cortes_color) capaCortesColor.addData(X.cortes_color);
       armarRem(X.alt_lineas, X.remolinos); C.remolinosAct = X.remolinos || [];
-      const falta = (["sst", "chl", "olas", "alt"].includes(actual) && !m.img[actual]) || (actual === "real" && m.tipo === "pronostico");
+      const falta = (["sst", "goes", "chl", "olas", "alt"].includes(actual) && !m.img[actual]) || (actual === "real" && m.tipo === "pronostico");
       lbl.textContent = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + " · " + (m.tipo === "pronostico" ? "pronóstico (modelo)" : "satélite") + (falta ? " · sin " + NOMB[actual] : "");
       lbl.classList.toggle("pron", m.tipo === "pronostico"); lbl.hidden = false;
     }
@@ -2818,6 +2882,12 @@ def main():
             print(f"  temperatura fina (2 km): {sst_fz[2].shape}")
         except Exception as e:
             print("  aviso: sin temperatura fina:", e); sst_fz = None
+    goes_ = None
+    if not es_demo:
+        try:
+            goes_ = sst_goes((sst_fz[0], sst_fz[1], sst_fz[2]) if sst_fz is not None else (la, lo, sst))
+        except Exception as e:
+            print("  aviso: sin temperatura de hoy (GOES):", e)
     ia = None
     try:
         ia = ia_salida(carpeta, "", la, lo, sst, _en_grilla((la2, lo2, chl), la, lo), _en_grilla(bati, la, lo) if bati is not None else None, 2,
@@ -2870,7 +2940,7 @@ def main():
                         (sst_nubes[0], sst_nubes[1], sst_nubes[2]) if (sst_nubes and fuente_sst.startswith("pase")) else None,
                         (la2, lo2, chl), bati, grad, fmin, fmax, reporte, f_sst, hora, fuente_sst,
                         bati_fina=None if es_demo else bati_fina, cortes_fc=cortes_fc,
-                        fechas={"sst": f_sst, "chl": f_chl}, mar=mar, relleno=relleno, marcos=marcos, cortes_chl=cortes_chl, ia=ia, alt=alt_out, sst_fina_=sst_fz)
+                        fechas={"sst": f_sst, "chl": f_chl}, mar=mar, relleno=relleno, marcos=marcos, cortes_chl=cortes_chl, ia=ia, alt=alt_out, sst_fina_=sst_fz, goes_=goes_)
     if "--estaticos" in sys.argv and bati is not None:
         print("  generando archivos fijos (costa, profundidades, relieve) ...")
         generar_estaticos(carpeta, bati, None if es_demo else bati_fina)
