@@ -1,0 +1,25 @@
+name: Preferencias CIAT
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 9 2 1,4,7,10 *"   # cada 3 meses (la CIAT actualiza una vez al ano)
+permissions:
+  contents: write
+jobs:
+  ajustar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: Ajustar preferencias con capturas de la CIAT
+        run: python codigo/iattc.py codigo/preferencias.json
+      - name: Guardar
+        run: |
+          git config user.name "pelagia-bot"
+          git config user.email "pelagia-bot@users.noreply.github.com"
+          git add codigo/preferencias.json
+          git diff --cached --quiet || (git commit -m "Preferencias de especies ajustadas con datos de la CIAT" && git pull --rebase && git push)

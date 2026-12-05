@@ -851,6 +851,30 @@ ESPECIES = {
 }
 
 
+def _cargar_preferencias():
+    """Si existe codigo/preferencias.json (capturas reales de la CIAT, ver iattc.py), mezcla 50/50 esos rangos
+    de temperatura y clorofila con los de la literatura. Asi el modelo queda afinado al Pacifico de Centroamerica
+    sin depender solo de una fuente."""
+    import json
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preferencias.json")
+    try:
+        P = json.load(open(p, encoding="utf-8"))
+    except Exception:
+        return None
+    for k, v in P.get("especies", {}).items():
+        e = ESPECIES.get(k)
+        if not e or len(v.get("t_F", [])) != 4 or len(v.get("c", [])) != 4:
+            continue
+        e["t"] = tuple(sorted(round((a + b) / 2, 1) for a, b in zip(e["t"], v["t_F"])))
+        e["c"] = tuple(sorted(round(math.sqrt(a * b), 3) for a, b in zip(e["c"], v["c"])))
+        e["ciat"] = v.get("n")
+        print(f"  {e['nombre']}: ajustado con {v.get('n')} cuadros-mes de la CIAT -> {e['t']} °F, {e['c']} mg/m³")
+    return P
+
+
+PREF_CIAT = _cargar_preferencias()
+
+
 def _trap(x, a, b, c, d):
     with np.errstate(invalid="ignore", divide="ignore"):
         y = np.minimum(np.clip((x - a) / max(b - a, 1e-9), 0, 1), np.clip((d - x) / max(d - c, 1e-9), 0, 1))
@@ -1092,6 +1116,39 @@ def sst_goes(ref=None, horas=14, stride=2):
         g = np.where(relleno, r, g)
     print(f"  GOES: {horas_con} horas con datos, ultima {tiempos[-1]}, ajuste {sesgo:+.2f} °C, cubre {100 * (1 - relleno.mean()):.0f}%")
     return lats, lons, g, relleno, tiempos[-1], horas_con
+
+
+CHL_RELLENO = None   # celdas de clorofila estimadas (bajo nubes), para dibujarlas rayadas
+
+
+def chl_mosaico(c, dias):
+    """Clorofila de un satelite: para cada punto, el valor MAS RECIENTE sin nubes de los ultimos `dias` dias
+    (en vez de promediar, asi los cortes de color no se borronean)."""
+    hoy = datetime.datetime.now(datetime.timezone.utc).date()
+    t0 = (hoy - datetime.timedelta(days=dias)).isoformat()
+    la, lo, g, tl = bajar_vars(c["server"], c["ds"], ["chlor_a"], f"({t0}T00:00:00Z):1:(last)", extra="[0]", stride=c["stride"])
+    return la, lo, g["chlor_a"], tl[:10]
+
+
+def chl_sin_huecos(chl, mar):
+    """Rellena lo que sigue tapado por nubes con lo que hay alrededor (en escala logaritmica, de cerca hacia lejos).
+    Devuelve (chl_lleno, mascara_rellenada). Solo para el mapa: se dibuja rayado como estimado."""
+    g = np.log10(np.clip(chl, 0.01, 100)); falta = mar & np.isnan(g)
+    if not falta.any():
+        return chl, falta
+    lleno = g.copy()
+    for r in (2, 4, 8, 16, 32):
+        hueco = mar & np.isnan(lleno)
+        if not hueco.any():
+            break
+        v = np.where(np.isnan(lleno), 0.0, lleno); w = (~np.isnan(lleno)).astype(float)
+        k = np.ones(2 * r + 1)
+        conv = lambda a: np.apply_along_axis(lambda x: np.convolve(x, k, "same"), 1, np.apply_along_axis(lambda x: np.convolve(x, k, "same"), 0, a))
+        sv, sw = conv(v), conv(w)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            est = sv / sw
+        lleno = np.where(hueco & (sw > 0.5), est, lleno)
+    return np.where(mar, 10 ** lleno, np.nan), falta & ~np.isnan(lleno)
 
 
 def chl_dia(fecha, dias=3):
@@ -1347,7 +1404,10 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
         _png_capa(rell(a_f(sst)), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, relleno=relleno, fino=3)
     else:
         _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, nubes=NUBES[0], fino=3)
-    _png_capa(rell(chl), os.path.join(carpeta, "capa_chl.png"), "viridis", norm=LogNorm(0.05, 5), color_nan="#1c232b")
+    if CHL_RELLENO is not None and CHL_RELLENO.shape == chl.shape:
+        _png_capa(rell(chl), os.path.join(carpeta, "capa_chl.png"), "viridis", norm=LogNorm(0.05, 5), color_nan="#1c232b", relleno=CHL_RELLENO, fino=2)
+    else:
+        _png_capa(rell(chl), os.path.join(carpeta, "capa_chl.png"), "viridis", norm=LogNorm(0.05, 5), color_nan="#1c232b")
     capas_img = {"sst": dict(archivo="capa_sst.png", limites=_limites(la, lo))}
     if sst_fina_ is not None:
         lf, of, sf, rf = sst_fina_
@@ -1776,7 +1836,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="acerca"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt="Pelagia"></div>
 <p>Cartas satelitales de pesca del Pacífico de Centroamérica: temperatura, clorofila, nubes, profundidades, viento, olas y corrientes. Se actualiza cada mañana.</p>
 <h4 style="margin:12px 0 4px">Fuentes de datos</h4>
-<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: contains modified Copernicus Sentinel data <span class="anio_chl">2026</span> (procesado por NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Temperatura de hoy: NOAA GOES-West (ACSPO, por hora), ajustada al nivel del pase de la tarde. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Color real: imágenes de NASA GIBS (Global Imagery Browse Services), VIIRS NOAA-20. Altimetría: NOAA CoastWatch (Jason, Sentinel, CryoSat, SARAL), sin la tendencia regional. Los datos de NOAA son de dominio público; Pelagia no está afiliada ni respaldada por NOAA, la Unión Europea ni OpenStreetMap.</p>
+<p class="nota">Temperatura: NOAA ACSPO / MUR. Clorofila: contains modified Copernicus Sentinel data <span class="anio_chl">2026</span> (procesado por NOAA CoastWatch). Profundidades: NOAA ETOPO 2022 (en pies). Viento: NOAA GFS. Olas: NOAA WaveWatch III. Corrientes: NOAA AOML. Pronóstico de temperatura y corrientes: NOAA RTOFS. Temperatura de hoy: NOAA GOES-West (ACSPO, por hora), ajustada al nivel del pase de la tarde. La clorofila usa el dato más reciente sin nubes de Sentinel-3A y 3B (hasta 7 días); lo que sigue tapado se estima con lo de alrededor y se dibuja rayado. Las preferencias de marlín, pez vela y atún de las zonas IA se afinan con capturas de dominio público de la flota cerquera de la CIAT (IATTC), cruzadas con temperatura HadISST y clorofila VIIRS de cada mes. Relleno bajo nubes (rayado): NOAA Geo-polar Blended. Color real: imágenes de NASA GIBS (Global Imagery Browse Services), VIIRS NOAA-20. Altimetría: NOAA CoastWatch (Jason, Sentinel, CryoSat, SARAL), sin la tendencia regional. Los datos de NOAA son de dominio público; Pelagia no está afiliada ni respaldada por NOAA, la Unión Europea ni OpenStreetMap.</p>
 <p class="nota">Costa, esteros, marcas náuticas y fronteras marítimas: contiene información de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© colaboradores de OpenStreetMap</a> / OpenSeaMap, disponible bajo la <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Los datos derivados que usa Pelagia (costa.json, zee.json, marcas) se ofrecen bajo la misma licencia.</p>
 <p class="nota">Límites de aguas entre países: aproximados por equidistancia, no son límites oficiales. Zona de municiones: posición aproximada; confírmala en una carta náutica oficial.</p>
 <p class="nota">Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía. Mapa: Leaflet (BSD).</p>
@@ -2797,11 +2857,22 @@ def main():
             except Exception as e:
                 print("  aviso: sin compuesto de temperatura:", e); relleno = None
         partes = []
-        for c in CHL:
+        for c in CHL:   # lo mas reciente sin nubes de 3 dias; si queda hueco, de 7 dias
             try:
-                partes.append(bajar(c))
+                l3 = chl_mosaico(c, 3)
+                try:
+                    l7 = chl_mosaico(c, 7)
+                    if l7[2].shape == l3[2].shape:
+                        l3 = (l3[0], l3[1], np.where(np.isnan(l3[2]), l7[2], l3[2]), l3[3])
+                except Exception as e:
+                    print("  aviso: sin 7 dias de", c["ds"], e)
+                partes.append(l3)
             except Exception as e:
-                print("  aviso: sin", c["ds"], e)
+                print("  aviso: sin mosaico de", c["ds"], e)
+                try:
+                    partes.append(bajar(c))
+                except Exception as e2:
+                    print("  aviso: sin", c["ds"], e2)
         if not partes:
             print("  uso clorofila de respaldo (NOAA-20 VIIRS)")
             partes = [bajar(CHL_RESPALDO)]
@@ -2845,6 +2916,13 @@ def main():
     ii = np.abs(la[:, None] - la2[None, :]).argmin(0)
     jj = np.abs(lo[:, None] - lo2[None, :]).argmin(0)
     chl = np.where(np.isnan(sst[np.ix_(ii, jj)]), np.nan, chl)
+    global CHL_RELLENO
+    if not es_demo:
+        try:
+            chl, CHL_RELLENO = chl_sin_huecos(chl, ~np.isnan(sst[np.ix_(ii, jj)]))
+            print(f"  clorofila: {CHL_RELLENO.sum() / max((~np.isnan(chl)).sum(), 1):.0%} del mar estimado bajo nubes")
+        except Exception as e:
+            print("  aviso: sin relleno de clorofila:", e)
 
     if es_demo:
         relleno = None
