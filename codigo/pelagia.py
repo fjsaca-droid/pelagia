@@ -1306,7 +1306,7 @@ PLANTILLA = r"""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07131F">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Pelagia · __TITULO__</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-192.png">
@@ -1553,13 +1553,6 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <script>
 {
 const VER = "__VER__";
-// alto real de la pantalla: en iPhone, como app de inicio, el navegador reporta menos alto (le resta la barra de estado)
-const ajustaAlto = () => { const app = document.getElementById("app"); if (!app) return;
-  const st = window.navigator.standalone && matchMedia("(orientation: portrait)").matches;
-  const h = st ? Math.max(window.innerHeight, screen.height) : window.innerHeight;
-  app.style.height = h + "px"; app.style.bottom = "auto"; };
-ajustaAlto(); window.addEventListener("resize", ajustaAlto); window.addEventListener("orientationchange", () => setTimeout(ajustaAlto, 300));
-if (window.visualViewport) visualViewport.addEventListener("resize", ajustaAlto);
 let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1629,10 +1622,9 @@ const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoo
 if (matchMedia("(pointer:fine)").matches) L.control.zoom({position: "topright"}).addTo(mapa);
 // escala en millas nauticas
 // creditos al abrir (se esconden a los 5 s o al mover el mapa; siguen en Ajustes > Acerca de)
-const cred = L.control({position: "bottomleft"});
-cred.onAdd = () => { const d = L.DomUtil.create("div", "creditos-ctl");
+const cred = {addTo: m => { const d = L.DomUtil.create("div", "creditos-ctl", m.getContainer());
   d.innerHTML = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL) · NOAA · Copernicus Sentinel <span class="anio_chl">2026</span>';
-  L.DomEvent.disableClickPropagation(d); return d; };
+  L.DomEvent.disableClickPropagation(d); }};
 const quitaCred = () => { const d = document.querySelector(".creditos-ctl"); if (d) d.classList.add("fuera"); };
 let credIni = false;
 const iniciaCred = () => { if (credIni) return; credIni = true; setTimeout(quitaCred, 5000);
@@ -2259,7 +2251,7 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 .leaflet-tooltip.zona{color:#FFB347;font-weight:600}
 .leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
-.creditos-ctl{background:rgba(7,19,31,.85);color:#C9D7DF;font-size:11px;line-height:1.3;padding:4px 8px;border-radius:8px;margin:0 0 4px 10px!important;transition:opacity .6s;max-width:60vw}
+.creditos-ctl{position:absolute;z-index:800;left:50%;bottom:62px;transform:translateX(-50%);white-space:nowrap;background:rgba(7,19,31,.88);color:#C9D7DF;font-size:11px;line-height:1.3;padding:5px 10px;border-radius:10px;transition:opacity .6s}
 .creditos-ctl a{color:#3DD6D0}.creditos-ctl.fuera{opacity:0;pointer-events:none}
 body.sol .creditos-ctl{background:#fff;color:#000}
 .infobtn{width:44px;height:44px;margin:0 0 6px 10px!important;border-radius:50%;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}.infobtn svg{width:22px;height:22px}
