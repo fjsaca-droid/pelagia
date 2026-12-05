@@ -1356,7 +1356,7 @@ PLANTILLA = r"""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07131F">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pelagia · __TITULO__</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-192.png">
@@ -1622,6 +1622,15 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <script>
 {
 const VER = "__VER__";
+// iPhone, abierto desde el icono de inicio: el sistema reporta la pantalla mas corta (le resta la barra de estado) y deja
+// una franja vacia abajo. Se estira la pagina entera (html, body y la app) al alto real de la pantalla.
+const altoIcono = () => {
+  if (!window.navigator.standalone) return;
+  const vertical = matchMedia("(orientation: portrait)").matches, h = (vertical ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) + "px";
+  for (const el of [document.documentElement, document.body, document.getElementById("app")]) if (el) { el.style.height = h; el.style.minHeight = h; }
+  const app = document.getElementById("app"); if (app) app.style.bottom = "auto";
+};
+altoIcono(); window.addEventListener("orientationchange", () => setTimeout(altoIcono, 400)); window.addEventListener("resize", altoIcono);
 let LIB = {lat: 13.49, lon: -89.32, nombre: "La Libertad"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
