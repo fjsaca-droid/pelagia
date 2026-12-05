@@ -196,7 +196,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 
 <div id="tgs_flechas" class="chips"></div>
 <h3>Zonas probables (IA)</h3>
-<p class="nota" style="margin:0">Dónde se juntan la temperatura, el color del agua y la profundidad que busca cada especie, cerca de cortes y veriles. Rayado magenta: el 15% mejor del mar (más denso, mejor). Los números son las 3 mejores zonas a tu alcance (100 mn).</p>
+<p class="nota" style="margin:0">Dónde se juntan la temperatura, el color del agua y la profundidad que busca cada especie, cerca de cortes y veriles. Rayado magenta: el 15% mejor del mar (más denso, mejor). Los números son las 3 mejores zonas a tu alcance (lo cambias en Ajustes › Mi lancha).</p>
 <div class="seg" id="seg_ia" style="grid-template-columns:repeat(3,1fr)"></div>
 <h3>Mis combinaciones</h3>
 <p class="nota" style="margin:0" id="combo_vacio">Arma las capas como te gusten (fondo, encima, flechas y más capas) y guárdalas aquí. Después las pones de un toque.</p>
@@ -296,6 +296,7 @@ Rango de temperatura en la zona: 83.5 a 87.2 °F (28.6 a 30.7 °C)
 <h3>Mi lancha</h3>
 <label class="tg" for="aj_vel"><span>Velocidad de crucero</span><span><input id="aj_vel" class="num" type="number" inputmode="decimal" min="1" max="150" step="1"> <span id="aj_velu">nudos</span></span></label>
 <label class="tg" for="aj_gph"><span>Consumo</span><span><input id="aj_gph" class="num" type="number" inputmode="decimal" min="0" max="500" step="1" placeholder="0"> gal/h</span></label>
+<p class="nota" style="margin:8px 0 0">Distancia máxima para las zonas recomendadas</p><div class="chips" id="aj_alc"></div>
 <p class="nota">El reporte y la lectura al tocar el mapa usan esto para darte tiempo de llegada y, si pones el consumo, los galones de ida y vuelta.</p>
 <h3>Profundidades</h3>
 <p class="nota" style="margin:0 0 6px">Líneas que se dibujan (toca para quitar o poner):</p>
@@ -401,7 +402,7 @@ fetch("usuarios.json?r=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.j
 
 // --- ajustes (unidades, lancha, profundidades, pantalla) ---
 const NIVELES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000];
-const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"], tiempo: true, dias: false};
+const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"], tiempo: true, dias: false, alc: 50};
 let AJ = Object.assign({}, AJ0, leer("ajustes", {}));
 const guardaAJ = () => guardar("ajustes", AJ);
 const fT = (f, d) => { if (f == null) return "sin dato"; if (d == null) d = 1;
@@ -957,7 +958,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const topTxt = s => s >= 99.5 ? "top 1%" : "top " + Math.ceil(100 - s) + "%";
   function hotspots(k, o) {
     const g = D.ia && D.ia[k]; if (!g) return [];
-    const alcance = 100, cand = [];
+    const alcance = AJ.alc || 50, cand = [];
     for (let i = 1; i < g.nlat - 1; i++) for (let j = 1; j < g.nlon - 1; j++) {
       const s = g.v[i * g.nlon + j]; if (s == null || s < 90) continue;
       let max = true;
@@ -1004,11 +1005,11 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     ch.querySelectorAll("button").forEach(b => { const on = b.dataset.k === espIA; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     dv.innerHTML = "";
     if (!espIA || !D.ia || !D.ia[espIA]) { dv.hidden = false;
-      dv.innerHTML = Object.keys(ESP).length ? '<div class="f">Escoge una especie y te doy las 3 mejores zonas a menos de 100 mn de ' + esc(nombre) + ', con distancia, tiempo y combustible.</div>' : '<div class="f">Las zonas aparecen con el próximo reporte.</div>'; return; }
+      dv.innerHTML = Object.keys(ESP).length ? '<div class="f">Escoge una especie y te doy las 3 mejores zonas a menos de ' + (AJ.alc || 50) + ' mn de ' + esc(nombre) + ', con distancia, tiempo y combustible.</div>' : '<div class="f">Las zonas aparecen con el próximo reporte.</div>'; return; }
     dv.hidden = false;
     const hs = hotspots(espIA, o);
-    const b = document.createElement("b"); b.textContent = ESP[espIA] + " desde " + nombre; dv.appendChild(b);
-    if (!hs.length) { const d = document.createElement("div"); d.textContent = "Hoy no hay zonas fuertes a tu alcance (puede ser por nubes)."; dv.appendChild(d); }
+    const b = document.createElement("b"); b.textContent = ESP[espIA] + " desde " + nombre + " (hasta " + (AJ.alc || 50) + " mn)"; dv.appendChild(b);
+    if (!hs.length) { const d = document.createElement("div"); d.textContent = "No hay zonas fuertes a menos de " + (AJ.alc || 50) + " mn. Puedes subir la distancia en Ajustes › Mi lancha."; dv.appendChild(d); }
     hs.forEach((h, i) => { const r = document.createElement("div"); r.className = "hot-l";
       r.innerHTML = '<span class="n"></span><div></div><button class="btn prim">Ir</button>';
       r.querySelector(".n").textContent = i + 1;
@@ -1195,6 +1196,10 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     segU("u_v", "v", [["kn", "Nudos"], ["kmh", "km/h"]]);
     $("aj_vel").value = velMostrar(); $("aj_velu").textContent = AJ.v === "kmh" ? "km/h" : "nudos";
     $("aj_gph").value = AJ.gph || "";
+    const al = $("aj_alc"); al.innerHTML = "";
+    [20, 30, 40, 50, 60, 80, 100].forEach(n => { const b = document.createElement("button"), on = (AJ.alc || 50) === n; b.textContent = n + " mn";
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+      b.addEventListener("click", () => { AJ.alc = n; guardaAJ(); pintaAjustes(); reporteDesde(); }); al.appendChild(b); });
     const nv = $("aj_niv"); nv.innerHTML = "";
     NIVELES.forEach(ft => { const b = document.createElement("button"), on = AJ.niv.includes(ft); b.textContent = fPc(ft * 0.3048); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
       b.addEventListener("click", () => { AJ.niv = on ? AJ.niv.filter(x => x !== ft) : AJ.niv.concat(ft); guardaAJ(); pintaAjustes(); if (FCPROF) armarProf(FCPROF); else cargarProf(); }); nv.appendChild(b); });
