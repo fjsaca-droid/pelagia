@@ -569,12 +569,9 @@ def mapa(lats, lons, grid, titulo, archivo, cmap, etiqueta, norm=None, cortes=No
 # ======================= MAPA INTERACTIVO =======================
 
 def _cmap_temp():
-    """Escala de temperatura estilo carta de pesca, en tonos suaves:
-    morado -> azul -> celeste -> cian -> verde -> verde amarillo -> amarillo -> naranja -> rojo."""
+    """Escala de temperatura de las cartas de pesca: morado -> azul -> celeste -> verde claro -> amarillo -> naranja -> rojo oscuro."""
     from matplotlib import colors
-    paradas = [(0.00, "#6A2C91"), (0.08, "#4040BF"), (0.20, "#3F80E0"), (0.32, "#6EC3F0"), (0.42, "#80E2E0"),
-               (0.52, "#90E29C"), (0.62, "#BCE36C"), (0.72, "#F1E05A"), (0.82, "#F5A543"), (0.92, "#E8623A"), (1.00, "#B83327")]
-    return colors.LinearSegmentedColormap.from_list("pelagia_t", paradas)
+    return colors.LinearSegmentedColormap.from_list("pelagia_t", ['#74167F', '#69198E', '#5A249B', '#4D30AA', '#433DBA', '#3B4AC2', '#3459D0', '#3369D9', '#3577E7', '#3C83ED', '#4691F6', '#509FF5', '#5BACF8', '#67BBF9', '#74C9F9', '#81D7F8', '#8EE7FB', '#9AF7F8', '#A0FCF0', '#A0FCD4', '#9FFBC2', '#A0FCA7', '#A3FC89', '#B4FC8E', '#CBFA8E', '#DCFE91', '#F6FD91', '#FCF989', '#FAEA7F', '#F6DC71', '#F6CA67', '#F4BC5A', '#F2B04E', '#F1A348', '#F0963E', '#EA8A35', '#E07D30', '#D36F2B', '#C76226', '#B95621', '#AB461C', '#9C3819', '#922C18', '#812015', '#6A1B18', '#6F1912'])
 
 
 CMAP_T = _cmap_temp()
@@ -1170,7 +1167,7 @@ def generar_linea_tiempo(carpeta, f_obs, fmin, fmax, mascara_mar, sst_hoy=None, 
             la, lo, s, rell, obs_s = sst
             if mascara_mar is not None:
                 m = _regrid(*mascara_mar, la, lo); s = np.where(m, s, np.nan); obs_s = np.where(m, obs_s, np.nan)
-            _png_capa(a_f(s), os.path.join(carpeta, "t", f"sst_{n}.png"), CMAP_T, fmin, fmax, relleno=rell, pasos=pasos_temp(fmin, fmax), fino=3)
+            _png_capa(a_f(s), os.path.join(carpeta, "t", f"sst_{n}.png"), CMAP_T, fmin, fmax, relleno=rell, fino=3)
             img["sst"] = dict(archivo=f"t/sst_{n}.png", limites=_limites(la, lo))
             datos["sst"] = _grilla_json(la[::2], lo[::2], a_f(s)[::2, ::2], 1)
             try:
@@ -1260,15 +1257,15 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     la2, lo2, chl = chl_t
     rell = (lambda g, n=None: rellenar_costa(g, n)) if TIERRA is not None else (lambda g, n=None: g)
     if relleno is not None:
-        _png_capa(rell(a_f(sst)), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, relleno=relleno, pasos=pasos_temp(fmin, fmax), fino=3)
+        _png_capa(rell(a_f(sst)), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, relleno=relleno, fino=3)
     else:
-        _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, nubes=NUBES[0], pasos=pasos_temp(fmin, fmax), fino=3)
+        _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, nubes=NUBES[0], fino=3)
     _png_capa(rell(chl), os.path.join(carpeta, "capa_chl.png"), "viridis", norm=LogNorm(0.05, 5), color_nan="#1c232b")
     capas_img = {"sst": dict(archivo="capa_sst.png", limites=_limites(la, lo))}
     datos = {"sst": _grilla_json(la, lo, a_f(sst), 1), "chl": _grilla_json(la2, lo2, chl, 2)}
     if sst_n is not None:
         ln, lon_n, gn = sst_n
-        _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), CMAP_T, fmin, fmax, pasos=pasos_temp(fmin, fmax), fino=2)
+        _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), CMAP_T, fmin, fmax, fino=2)
         capas_img["nubes"] = dict(archivo="capa_nubes.png", limites=_limites(ln, lon_n))
         datos["nubes"] = _grilla_json(ln, lon_n, a_f(gn), 1)
     capas_img["chl"] = dict(archivo="capa_chl.png", limites=_limites(la2, lo2))
@@ -1315,8 +1312,8 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     capas = dict(
         imagenes=capas_img,
         fechas=fechas or {},
-        leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones(CMAP_T, pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
-                  "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones(CMAP_T, pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
+        leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado(CMAP_T, 24)),
+                  "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=degradado(CMAP_T, 24)),
                   "chl": dict(bajo="0.05 mg/m³", alto="5 mg/m³", grad=degradado("viridis")),
                   "fondo": dict(bajo="20 000 ft", alto="0 ft", grad="#04122B, #0B3D7A, #1F7BB8, #58B9D8, #BDEBF2"),
                   "olas": dict(bajo="0 ft", alto="12 ft", grad=degradado("YlGnBu")),
