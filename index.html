@@ -46,11 +46,30 @@ body.sol .chip{background:#fff}
 .chip{max-width:30vw}
 .solbtn{position:absolute;z-index:500;top:calc(36px + var(--st));box-sizing:border-box;height:44px;right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
 body.sol .solbtn{background:#000;color:#fff}
-#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(36px + var(--st));box-sizing:border-box;height:44px;display:flex;flex-direction:column;justify-content:center;background:rgba(7,19,31,.88);border-radius:10px;padding:4px 10px;width:min(150px,34vw);font-size:12px;pointer-events:none}
+#leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(36px + var(--st));box-sizing:border-box;height:44px;display:flex;flex-direction:column;justify-content:center;background:rgba(7,19,31,.88);border-radius:10px;padding:4px 15px;width:min(160px,38vw);font-size:12px;pointer-events:auto;cursor:pointer;touch-action:none}
 body.sol #leyenda{background:#fff;border:1px solid #888}
 #leyenda .barra{height:8px;border-radius:4px;margin:3px 0}
 #leyenda .ext{display:flex;justify-content:space-between;color:var(--mute)}
 #leyenda .ext{white-space:nowrap}#leyenda .ext .paso{display:none}
+#leyenda::before,#leyenda::after{position:absolute;top:50%;transform:translateY(-50%);color:var(--mute);font-size:16px;font-weight:700}
+#leyenda::before{content:"‹";left:3px}#leyenda::after{content:"›";right:3px}
+#leyenda .nom{display:none;text-align:center;color:var(--ink);font-weight:600;font-size:13px}
+#leyenda.real .barra,#leyenda.real .ext{display:none}#leyenda.real .nom{display:block}
+.chip small i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#3ad16b}
+.chip small i.v2{background:#FFB347}.chip small i.v3{background:#FF5A4E}
+#t_pill{position:absolute;z-index:550;left:50%;transform:translateX(-50%);bottom:8px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:rgba(7,19,31,.9);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+#t_pill.otro{border-color:var(--acc);color:var(--acc)}
+body.sol #t_pill{background:#fff;color:#000;border-color:#000}
+#toast{position:absolute;z-index:900;left:50%;transform:translateX(-50%);top:calc(100px + var(--st));background:rgba(7,19,31,.95);color:#E6F1F5;border:1px solid var(--acc);border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none;transition:opacity .5s;opacity:0}
+#toast.on{opacity:1}
+body.rojo #app{filter:grayscale(1) brightness(.8) contrast(1.1)}
+body.rojo::after{content:"";position:fixed;inset:0;background:#ff1a00;mix-blend-mode:multiply;pointer-events:none;z-index:99999}
+.tour{font-size:16px;line-height:1.5}.tour .ico{font-size:40px;line-height:1;margin:4px 0 10px}
+.pq{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #000;font-size:13px;line-height:18px;text-align:center}
+.pql{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;display:flex;gap:8px;align-items:center}.pql span{flex:1}
+.pql button{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;cursor:pointer}
+.hot-l{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.hot-l:first-of-type{border-top:0}.hot-l div{flex:1;font-size:15px}
+.hot-l .n{width:28px;height:28px;flex:none;border-radius:50%;background:#E0006B;color:#fff;font-weight:700;text-align:center;line-height:28px}
 #marco_lbl{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(88px + var(--st));background:rgba(7,19,31,.92);color:var(--ink);border:1px solid var(--acc);border-radius:10px;padding:5px 10px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 #marco_lbl.pron{border-style:dashed;border-color:#FFB347}
 body.sol #marco_lbl{background:#fff;color:#000}
@@ -70,16 +89,18 @@ body.sol #t_dias button.on{background:#000;color:#fff}
 <button class="chip" id="b_chip" aria-label="Pelagia — abrir reporte"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt=""><small id="chip_f">2026-12-03</small></button>
 <button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
 <div id="marco_lbl" aria-live="polite" hidden></div>
-<div id="leyenda" aria-hidden="true"><div class="barra"></div><div class="ext"><span></span><span class="paso"></span><span></span></div></div>
+<div id="leyenda" role="button" aria-label="Cambiar capa: desliza o toca"><div class="nom"></div><div class="barra"></div><div class="ext"><span></span><span class="paso"></span><span></span></div></div>
 
 <style>
 #abajo{position:relative;z-index:600;background:var(--panel);border-top:1px solid var(--line);padding-bottom:min(var(--sb),14px)}
-#lect{display:none;align-items:center;gap:8px;padding:8px 12px;background:var(--panel2);font-size:15px;font-variant-numeric:tabular-nums}
+#lect{display:none;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;padding:8px 10px 8px 12px;background:var(--panel2);font-size:15px;font-variant-numeric:tabular-nums}
 #lect.on{display:flex}
-#lect span{flex:1;line-height:1.35}
-#lect button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
-#lect .wpb{background:var(--acc);color:#07131F;border-radius:10px;font-size:14px;font-weight:700;padding:0 10px}
-body.sol #lect .wpb{color:#fff}
+#lect span{flex:1;line-height:1.35;padding-top:2px}
+#lect_x{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ink);font-size:22px;cursor:pointer;margin:-6px -6px 0 0}
+#lect .lacc{flex-basis:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#lect .lacc button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px;font-weight:600;padding:0 2px;cursor:pointer}
+#lect .lacc button:first-child{background:var(--acc);color:#07131F;border:0}
+body.sol #lect .lacc button:first-child{color:#fff}
 #inst{display:grid;grid-template-columns:1fr 1fr 2fr;border-bottom:1px solid var(--line)}
 #inst[hidden]{display:none}
 #inst div{padding:6px 10px;border-right:1px solid var(--line)}
@@ -96,7 +117,7 @@ body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
 </style>
 <div id="abajo">
 <div id="tiempo" hidden><button id="t_play" aria-label="Correr los días">▶</button><div id="t_dias" role="group" aria-label="Día"></div></div>
-<div id="lect" aria-live="polite"><span id="lect_t"></span><button class="wpb" id="lect_wp">+ WP</button><button id="lect_x" aria-label="Cerrar lectura">×</button></div>
+<div id="lect" aria-live="polite"><span id="lect_t"></span><button id="lect_x" aria-label="Cerrar lectura">×</button><div class="lacc"><button id="lect_wp">+ WP</button><button id="lect_ir">Navegar</button><button id="lect_med">Medir</button><button id="lect_pq">Pique</button><button id="lect_sh">Compartir</button></div></div>
 <div id="inst" aria-live="polite" hidden>
 <div><small id="i_sogn">Nudos</small><b id="i_sog">--</b></div>
 <div><small>Rumbo</small><b id="i_cog">--</b></div>
@@ -105,7 +126,7 @@ body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
 <nav id="barra" aria-label="Controles">
 <button id="b_capas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Capas</button>
 <button id="b_centrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span id="t_centrar">Mi posición</span></button>
-<button id="b_wp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><path d="M12 7v6M9 10h6"/></svg>+ Waypoint</button>
+<button id="b_wp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><path d="M12 7v6M9 10h6"/></svg>Ruta</button>
 <button id="b_mas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Reporte</button>
 </nav>
 </div>
@@ -169,31 +190,37 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div id="velo"></div>
 <section class="hoja" id="h_capas" aria-label="Capas" role="dialog">
 <div class="asa"><h2>Capas</h2><button data-cierra aria-label="Cerrar">×</button></div>
-<h3 style="margin-top:4px">Mis combinaciones</h3>
+<h3 style="margin-top:4px">Fondo del mapa</h3>
+<div class="seg" id="seg_base"></div>
+<h3>Flechas</h3>
+
+<div id="tgs_flechas" class="chips"></div>
+<h3>Zonas probables (IA)</h3>
+<p class="nota" style="margin:0">Dónde se juntan la temperatura, el color del agua y la profundidad que busca cada especie, cerca de cortes y veriles. Rayado magenta: el 15% mejor del mar (más denso, mejor). Los números son las 3 mejores zonas a tu alcance (100 mn).</p>
+<div class="seg" id="seg_ia" style="grid-template-columns:repeat(3,1fr)"></div>
+<h3>Mis combinaciones</h3>
 <p class="nota" style="margin:0" id="combo_vacio">Arma las capas como te gusten (fondo, encima, flechas y más capas) y guárdalas aquí. Después las pones de un toque.</p>
 <div class="seg" id="seg_combo"></div>
 <div class="fila" style="margin-top:-4px"><input id="combo_nom" class="txt" type="text" maxlength="24" placeholder="Nombre (ej. Marlín)" aria-label="Nombre de la combinación">
 <button class="btn prim" id="b_combo_g">Guardar como nueva</button></div>
 <div class="fila" id="combo_acc" hidden><button class="btn" id="b_combo_a" style="flex:1">Actualizar</button><button class="btn" id="b_combo_b">Borrar</button></div>
-<h3>Fondo del mapa</h3>
-<div class="seg" id="seg_base"></div>
+<details class="mas"><summary>Más fondos, capa encima y más capas</summary>
+<h3>Más fondos</h3>
+<div class="seg" id="seg_base2"></div>
 <h3>Encima</h3>
 <p class="nota" style="margin:0">Una segunda capa transparente sobre el fondo.</p>
 <div class="seg" id="seg_enc" style="grid-template-columns:repeat(3,1fr)"></div>
 <label class="tg" for="r_op"><span>Transparencia de la capa de encima</span><input id="r_op" type="range" min="15" max="90" value="50" style="width:45%"></label>
-<h3>Flechas</h3>
-<p class="nota" style="margin:0 0 6px">Toca para prender o quitar.</p>
-<div id="tgs_flechas" class="chips"></div>
-<h3>Zonas probables (IA)</h3>
-<p class="nota" style="margin:0">Dónde se juntan la temperatura, el color del agua y la profundidad que busca cada especie, cerca de cortes y veriles. Rayado magenta: el 15% mejor del mar (más denso, mejor). Los números son las 3 mejores zonas a tu alcance (100 mn).</p>
-<div class="seg" id="seg_ia" style="grid-template-columns:repeat(3,1fr)"></div>
-<details class="mas"><summary>Más capas</summary><div id="tgs"></div></details>
+<h3>Más capas</h3><div id="tgs"></div></details>
 <div class="fila"><button class="btn" id="b_aj2" style="flex:1">Ajustes (puerto, unidades, lancha…) ›</button></div>
 </section>
 <section class="hoja" id="h_rep" aria-label="Reporte y waypoints" role="dialog">
 <div class="asa"><h2>Reporte del 2026-12-03</h2><button data-cierra aria-label="Cerrar">×</button></div>
-<div id="aviso"></div>
 <div class="chips" id="fav_rap" style="margin:6px 0"></div>
+<h3 id="t_donde" style="margin-top:4px">¿Dónde pescar hoy?</h3>
+<div class="chips" id="donde_esp"></div>
+<div id="donde" class="desde" hidden></div>
+<h3>Condiciones</h3>
 <div id="desde" class="desde"></div>
 <details><summary class="nota" style="min-height:44px;display:flex;align-items:center">Reporte técnico completo</summary><pre>PELAGIA - Reporte del 2026-12-03 (NOAA CoastWatch, pase de la tarde (NOAA ACSPO))
 
@@ -205,17 +232,41 @@ Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 13°33&#x27;N 
 Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 </pre></details>
 <p class="nota">Actualizado 2026-12-05 12:11 UTC</p>
-<h3>Navegación</h3>
-<div class="fila"><button class="btn" id="b_gps">Activar GPS</button><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
-<h3>Waypoints</h3>
-<p class="nota">«+ Waypoint» marca tu posición (o el centro del mapa). Toca un waypoint en el mapa para navegar o borrarlo. Se guardan en este teléfono.</p>
-<div id="l_wps"></div>
-<div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
-<button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
 <h3>Imágenes para compartir</h3>
 <div class="imgs"><img src="temperatura_sv.png?v=20261205121118" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261205121118" alt="Cortes" loading="lazy">
 <img src="clorofila.png?v=20261205121118" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261205121118" alt="Temperatura regional" loading="lazy"></div>
 
+</section>
+<section class="hoja" id="h_ruta" aria-label="Ruta y waypoints" role="dialog">
+<div class="asa"><h2>Ruta</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<div id="aviso"></div>
+<div class="fila"><button class="btn prim" id="b_wpaqui" style="flex:1">+ Waypoint aquí</button><button class="btn" id="b_gps">Activar GPS</button></div>
+<div class="fila" style="margin-top:0"><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
+<p class="nota" style="margin:0">«Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ Waypoint» o «Navegar».</p>
+<h3>Waypoints</h3>
+<div id="l_wps"></div>
+<div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
+<button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
+<h3>Mis piques</h3>
+<p class="nota" style="margin:0">Anota cada pique (especie, hora y punto). Se guardan en este teléfono con la temperatura, el color del agua y la profundidad de ese momento. Con el tiempo sirven para afinar las zonas IA a tu manera de pescar.</p>
+<div class="fila"><button class="btn prim" id="b_pqaqui" style="flex:1">Registrar pique aquí</button><button class="btn" id="b_pqcsv">Copiar lista</button></div>
+<div id="l_pq"></div>
+</section>
+<section class="hoja" id="h_pique" aria-label="Registrar pique" role="dialog">
+<div class="asa"><h2>Registrar pique</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<p class="nota" id="pq_donde" style="margin:0"></p>
+<h3>Especie</h3>
+<div class="chips" id="pq_esp"></div>
+<h3>Resultado</h3>
+<div class="chips" id="pq_res"></div>
+<label class="tg" for="pq_nota"><span>Nota (opcional)</span></label>
+<input id="pq_nota" class="txt" type="text" maxlength="80" placeholder="Ej. 2 picudos en el corte, carnada viva" style="width:100%">
+<div class="fila"><button class="btn prim" id="b_pqok" style="flex:1">Guardar pique</button></div>
+</section>
+<section class="hoja" id="h_tour" aria-label="Guía rápida" role="dialog">
+<div class="asa"><h2 id="tour_t"></h2><button data-cierra aria-label="Cerrar">×</button></div>
+<div id="tour_c" class="tour"></div>
+<div class="fila"><span class="nota" id="tour_n" style="flex:1;align-self:center"></span><button class="btn" id="b_tour_s">Saltar</button><button class="btn prim" id="b_tour_ok">Siguiente</button></div>
 </section>
 <section class="hoja" id="h_terms" aria-label="Términos de uso" role="dialog">
 <div class="asa"><h2>Antes de usar Pelagia</h2><button data-cierra aria-label="Cerrar">×</button></div>
@@ -252,10 +303,13 @@ Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 <label class="tg" for="aj_etqp"><span>Números en las líneas</span><input id="aj_etqp" type="checkbox"></label>
 <label class="tg" for="aj_etqpto"><span>Nombres de los puertos</span><input id="aj_etqpto" type="checkbox"></label>
 <h3>Pantalla</h3>
-<label class="tg" for="aj_tiempo"><span>Línea de tiempo (días) abajo del mapa</span><input id="aj_tiempo" type="checkbox"></label>
-<label class="tg" for="aj_sol"><span>Modo Sol (alto contraste)</span><input id="aj_sol" type="checkbox"></label>
+<label class="tg" for="aj_tiempo"><span>Días abiertos abajo del mapa</span><input id="aj_tiempo" type="checkbox"></label>
+<p class="nota" style="margin:8px 0 0">Modo de pantalla (también con el botón de arriba a la derecha)</p><div class="seg seg3" id="aj_modo"></div>
 <label class="tg" for="aj_wake"><span>Mantener la pantalla encendida</span><input id="aj_wake" type="checkbox"></label>
 <p class="nota">Con el GPS activo la pantalla ya se queda encendida; esto la deja encendida siempre que Pelagia esté abierta.</p>
+<h3>Pruebas y guía</h3>
+<div class="fila"><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_tour">Ver guía rápida</button></div>
+<p class="nota" style="margin:0">«Simular viaje» mueve la lancha sola hacia el waypoint activo para probar la navegación en tierra.</p>
 <h3>Restablecer</h3>
 <p class="nota" style="margin:0">Vuelve a los ajustes de fábrica. Tus waypoints no se borran.</p>
 <div class="fila"><button class="btn" id="b_reset">Restablecer ajustes</button></div>
@@ -347,7 +401,7 @@ fetch("usuarios.json?r=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.j
 
 // --- ajustes (unidades, lancha, profundidades, pantalla) ---
 const NIVELES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000];
-const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"], tiempo: true};
+const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"], tiempo: true, dias: false};
 let AJ = Object.assign({}, AJ0, leer("ajustes", {}));
 const guardaAJ = () => guardar("ajustes", AJ);
 const fT = (f, d) => { if (f == null) return "sin dato"; if (d == null) d = 1;
@@ -360,9 +414,17 @@ const fTiempo = h => { const m = Math.max(1, Math.round(h * 60)); return m >= 60
 const viaje = d => { const h = d / AJ.vel; return "≈ " + fTiempo(h) + (AJ.gph > 0 ? " · " + Math.round(2 * h * AJ.gph) + " gal ida y vuelta" : ""); };
 
 // --- modo Sol ---
-const ponerSol = on => { document.body.classList.toggle("sol", on); $("b_sol").setAttribute("aria-pressed", on); $("b_sol").textContent = on ? "Noche" : "Sol"; guardar("sol", on); if ($("aj_sol")) $("aj_sol").checked = on; };
-ponerSol(leer("sol", false));
-$("b_sol").addEventListener("click", () => ponerSol(!document.body.classList.contains("sol")));
+// modos de pantalla: noche (normal), sol (alto contraste) y rojo (de noche en la lancha, no encandila)
+const MODOS = ["noche", "sol", "rojo"], MODON = {noche: "Noche", sol: "Sol", rojo: "Rojo"};
+let modo = leer("modo", leer("sol", false) ? "sol" : "noche"); if (!MODOS.includes(modo)) modo = "noche";
+const ponerModo = m => { modo = m; document.body.classList.toggle("sol", m === "sol"); document.body.classList.toggle("rojo", m === "rojo");
+  const sig = MODOS[(MODOS.indexOf(m) + 1) % 3]; $("b_sol").textContent = MODON[sig]; $("b_sol").setAttribute("aria-label", "Modo de pantalla: " + MODON[m] + ". Cambiar a " + MODON[sig]);
+  guardar("modo", m); guardar("sol", m === "sol");
+  const s = $("aj_modo"); if (s) s.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.m === m); b.setAttribute("aria-pressed", b.dataset.m === m); }); };
+const ponerSol = on => ponerModo(on ? "sol" : "noche");
+MODOS.forEach(m => { const b = document.createElement("button"); b.dataset.m = m; b.textContent = MODON[m]; b.addEventListener("click", () => ponerModo(m)); $("aj_modo").appendChild(b); });
+ponerModo(modo);
+$("b_sol").addEventListener("click", () => ponerModo(MODOS[(MODOS.indexOf(modo) + 1) % 3]));
 
 // --- hojas deslizables ---
 const velo = $("velo");
@@ -374,10 +436,22 @@ document.querySelectorAll(".hoja").forEach(h => { let y0 = null;
   h.addEventListener("touchstart", e => { y0 = h.scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
   h.addEventListener("touchend", e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) cerrar(); y0 = null; }, {passive: true}); });
 $("b_capas").addEventListener("click", () => abrir("h_capas"));
+// guia rapida (3 pantallas) despues de aceptar los terminos; tambien en Ajustes
+const TOUR = [["👆", "Toca el mapa", "Toca cualquier punto y te da temperatura, color del agua, profundidad y la distancia desde tu puerto. Desde ahí guardas un waypoint, navegas, mides, anotas un pique o lo compartes."],
+  ["↔️", "Cambia de capa deslizando", "Desliza (o toca) la barra de colores de arriba para pasar entre temperatura, clorofila, color real y fondo. En «Capas» está todo lo demás: flechas de viento y corriente, zonas IA y tus combinaciones."],
+  ["📅", "Días y ¿Dónde pescar?", "El botón de días, abajo del mapa, te deja ver 4 días atrás y 5 de pronóstico. El pez (abajo a la derecha) te da las 3 mejores zonas por especie, con tiempo y combustible, y te lleva con un toque."]];
+let tourI = 0;
+const pintaTour = () => { const [ico, ti, tx] = TOUR[tourI]; $("tour_t").textContent = ti;
+  $("tour_c").innerHTML = '<div class="ico" aria-hidden="true"></div><p></p>'; $("tour_c").querySelector(".ico").textContent = ico; $("tour_c").querySelector("p").textContent = tx;
+  $("tour_n").textContent = (tourI + 1) + " de " + TOUR.length; $("b_tour_ok").textContent = tourI === TOUR.length - 1 ? "Listo" : "Siguiente"; };
+window.__tour = () => { tourI = 0; pintaTour(); abrir("h_tour"); };
+$("b_tour_ok").addEventListener("click", () => { if (tourI < TOUR.length - 1) { tourI++; pintaTour(); } else { guardar("tour", 1); cerrar(); } });
+$("b_tour_s").addEventListener("click", () => { guardar("tour", 1); cerrar(); });
 $("b_aj2").addEventListener("click", () => abrir("h_aj"));
 $("b_terminos").addEventListener("click", () => abrir("h_terms"));
-$("b_acepto").addEventListener("click", () => { guardar("terminos", 1); cerrar(); iniciaCred(); });
-if (!leer("terminos", 0) && sesionOk()) setTimeout(() => abrir("h_terms"), 400);
+$("b_acepto").addEventListener("click", () => { guardar("terminos", 1); cerrar(); iniciaCred(); if (!leer("tour", 0)) setTimeout(() => window.__tour && window.__tour(), 350); });
+if (!leer("terminos", 0) && sesionOk()) setTimeout(() => abrir("h_terms"), 400)
+else if (!leer("tour", 0) && sesionOk()) setTimeout(() => window.__tour(), 1500);
 function pintaSesion() { const s = usuarioDe(leer("sesion", null)); $("aj_sesion").textContent = s ? s.u + (s.v ? " · vence " + fechaLarga(s.v) : "") : (USUARIOS.length ? "" : "Acceso libre");
   $("b_salir").hidden = !USUARIOS.length; $("b_admin").hidden = !(s && s.r === "admin") || /claude\.ai|claudeusercontent/.test(location.hostname); }
 pintaSesion();
@@ -385,6 +459,7 @@ $("b_admin").addEventListener("click", () => { location.href = "admin.html"; });
 {
   $("b_salir").addEventListener("click", () => { try { localStorage.removeItem("pelagia_sesion"); } catch (e) {} location.reload(); }); }
 $("b_mas").addEventListener("click", () => abrir("h_rep"));
+$("b_wp").addEventListener("click", () => abrir("h_ruta"));
 $("b_chip").addEventListener("click", () => abrir("h_rep"));
 
 const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoomControl: false, attributionControl: false});
@@ -431,11 +506,18 @@ const regla = L.control({position: "bottomleft"});
 regla.onAdd = () => { const b = L.DomUtil.create("button", "infobtn reglabtn"); b.type = "button"; b.setAttribute("aria-label", "Medir distancia");
   b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>';
   L.DomEvent.disableClickPropagation(b);
-  b.addEventListener("click", () => { reglaOn = !reglaOn; b.classList.toggle("on", reglaOn);
-    if (reglaOn) { const s = mapa.getSize(); rA.setLatLng(mapa.containerPointToLatLng([s.x * 0.3, s.y * 0.45])); rB.setLatLng(mapa.containerPointToLatLng([s.x * 0.7, s.y * 0.55]));
-      capaRegla.addTo(mapa); pintaRegla(); const lx = document.getElementById("lect_x"); if (lx) lx.click(); }
-    else capaRegla.remove(); });
+  b.addEventListener("click", () => reglaOn ? apagaRegla() : prendeRegla());
   return b; };
+const prendeRegla = llA => { reglaOn = true; const bt = document.querySelector(".reglabtn"); if (bt) bt.classList.add("on");
+  const s = mapa.getSize();
+  if (llA) { const pa = mapa.latLngToContainerPoint(llA); rA.setLatLng(llA); rB.setLatLng(mapa.containerPointToLatLng([pa.x > s.x / 2 ? pa.x - s.x * 0.35 : pa.x + s.x * 0.35, pa.y + 40])); }
+  else { rA.setLatLng(mapa.containerPointToLatLng([s.x * 0.3, s.y * 0.45])); rB.setLatLng(mapa.containerPointToLatLng([s.x * 0.7, s.y * 0.55])); }
+  capaRegla.addTo(mapa); pintaRegla(); const lx = document.getElementById("lect_x"); if (lx) lx.click(); };
+const apagaRegla = () => { reglaOn = false; const bt = document.querySelector(".reglabtn"); if (bt) bt.classList.remove("on"); capaRegla.remove(); };
+// aviso corto sobre el mapa
+let toastT = null;
+const toast = (tx, ms) => { let d = document.getElementById("toast"); if (!d) { d = document.createElement("div"); d.id = "toast"; d.setAttribute("role", "status"); $("mapa").appendChild(d); }
+  d.textContent = tx; d.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => d.classList.remove("on"), ms || 2500); };
 regla.addTo(mapa);
 
 const FIJO = "e1";   // version de los archivos fijos (costa, profundidades, relieve): se guardan en el telefono
@@ -451,7 +533,11 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     L.geoJSON(z.lineas, {interactive: false, style: {color: "#E8EEF2", weight: 1.6, dashArray: "2 6", opacity: 0.85}}).addTo(capaZee); reporteDesde(); }).catch(() => {});
   let espIA = ESP[leer("ia", "")] ? leer("ia", "") : null;
   const capaHot = L.layerGroup();
-  if (C.fechas) $("chip_f").textContent = "datos " + fechaCorta(C.fechas.sst);
+  if (C.fechas && C.fechas.sst) { const hoyL = new Date(), f0 = new Date(C.fechas.sst + "T12:00:00"),
+    dias = Math.round((new Date(hoyL.getFullYear(), hoyL.getMonth(), hoyL.getDate(), 12) - f0) / 864e5);
+    // NOAA publica con 1 a 2 dias de atraso: verde hasta 2 dias, naranja 3, rojo 4 o mas
+    $("chip_f").innerHTML = '<i class="' + (dias <= 2 ? "" : dias === 3 ? "v2" : "v3") + '"></i>datos ' + fechaCorta(C.fechas.sst);
+    $("b_chip").setAttribute("aria-label", "Pelagia — datos del " + fechaCorta(C.fechas.sst) + " (" + (dias <= 0 ? "de hoy" : dias === 1 ? "de ayer" : "de hace " + dias + " días") + "). Abrir reporte"); }
   if (C.fechas && C.fechas.chl) document.querySelectorAll(".anio_chl").forEach(s => s.textContent = C.fechas.chl.slice(0, 4));
   // profundidades: se cargan solo cuando hacen falta (zoom cercano, capa Fondo o al tocar el mapa)
   let PROF = null, cargandoProf = null;
@@ -490,7 +576,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   }
   let actual = base[leer("base", "sst")] ? leer("base", "sst") : "sst";
   base[actual].addTo(mapa);
-  const pintaLey = () => { const d = $("leyenda"); d.style.visibility = actual === "real" ? "hidden" : "";
+  const pintaLey = () => { const d = $("leyenda"); d.classList.toggle("real", actual === "real"); d.querySelector(".nom").textContent = NOMBRES[actual] ? NOMBRES[actual][0] : "";
     const l = C.leyendas[actual] || C.leyendas.sst;
     d.querySelector(".barra").style.background = "linear-gradient(90deg," + l.grad + ")";
     const s = d.querySelectorAll(".ext span"), k = C.leyendas[actual] ? actual : "sst";
@@ -498,15 +584,24 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       if (k === "sst" || k === "nubes") return fT(n, n % 1 ? 1 : 0); if (k === "fondo") return fPc(n * 0.3048); if (k === "olas") return fOla(n).replace(".0", ""); return x; };
     s[0].textContent = conv(l.bajo); s[2].textContent = conv(l.alto);
     s[1].textContent = l.pasos && l.pasos.length > 1 ? "cada " + (AJ.t === "C" ? ((l.pasos[1] - l.pasos[0]) / 1.8).toFixed(2) + "°" : (l.pasos[1] - l.pasos[0]) + "°") : ""; };
-  const seg = $("seg_base");
-  const pintaSeg = () => seg.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
-  for (const k of ["sst", "chl", "fondo", "olas", "nubes", "alt", "real"]) { if (!base[k]) continue;
+  const seg = $("seg_base"), PRINC = ["sst", "chl", "real", "fondo"];
+  const pintaSeg = () => document.querySelectorAll("#seg_base button,#seg_base2 button").forEach(b => { b.classList.toggle("on", b.dataset.k === actual); b.setAttribute("aria-pressed", b.dataset.k === actual); });
+  for (const k of ["sst", "chl", "real", "fondo", "olas", "nubes", "alt"]) { if (!base[k]) continue;
     const b = document.createElement("button"); b.dataset.k = k; b.innerHTML = "<span></span><small></small>";
     b.firstChild.textContent = NOMBRES[k][0]; b.lastChild.textContent = NOMBRES[k][1];
     b.addEventListener("click", () => { ponerBase(k); cerrar(); });
-    seg.appendChild(b); }
+    (PRINC.includes(k) ? seg : $("seg_base2")).appendChild(b); }
   function ponerBase(k) { if (!base[k]) return; mapa.removeLayer(base[actual]); actual = k; base[k].addTo(mapa); guardar("base", k); pintaLey(); pintaSeg();
-    if (k === "fondo") cargarProf(); refrescarLect(); setTimeout(ponerEnc, 0); }
+    if (k === "fondo") cargarProf(); refrescarLect(); setTimeout(ponerEnc, 0); if (window.__trasBase) setTimeout(window.__trasBase, 0); }
+  // barra de colores: deslizar (o tocar) cambia entre los fondos principales
+  const ciclo = PRINC.filter(k => base[k]);
+  const pasaBase = s => { const i = ciclo.indexOf(actual), k = ciclo[((i < 0 ? 0 : i + s) % ciclo.length + ciclo.length) % ciclo.length];
+    ponerBase(k); toast(NOMBRES[k][0]); };
+  { const ley = $("leyenda"); let x0 = null;
+    ley.addEventListener("pointerdown", e => { x0 = e.clientX; });
+    ley.addEventListener("pointerup", e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 25) pasaBase(dx < 0 ? 1 : -1); else pasaBase(1); });
+    L.DomEvent.disableClickPropagation(ley); }
   pintaLey(); pintaSeg();
   // ----- capa encima, con transparencia -----
   const encima = {};
@@ -526,7 +621,6 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     b.addEventListener("click", () => { encK = k || null; guardar("encima", encK); if (encK === "fondo") cargarProf(); ponerEnc(); });
     $("seg_enc").appendChild(b); });
   $("r_op").addEventListener("input", e => { opac = +e.target.value; guardar("opac", opac); Object.values(encima).forEach(cs => cs.forEach(c => c.setOpacity(opac / 100))); });
-  seg.addEventListener("click", () => setTimeout(ponerEnc, 0));
   ponerEnc();
   const listaPuertos = C.puertos.concat(C.puntos.map(p => ({nombre: p.nombre, lat: p.lat, lon: p.lon})))
     .filter((p, i, a) => a.findIndex(q => q.nombre === p.nombre) === i);
@@ -623,6 +717,45 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   C.puertos.forEach(p => { puertosPt.addLayer(L.circleMarker([p.lat, p.lon], {radius: 5, color: "#fff", weight: 2, fillColor: "#e33", fillOpacity: 1, interactive: false}));
     puertosLbl.addLayer(L.marker([p.lat, p.lon], {interactive: false, icon: L.divIcon({className: "pto", iconSize: null, html: esc(p.nombre)})})); });
   sobre.puertos = ["Puertos", puertosPt, true];
+  // ----- mis piques: bitacora de pesca en el telefono -----
+  const PQ_ESP = ["Marlín", "Pez vela", "Dorado", "Atún", "Wahoo", "Pargo", "Otro"], PQ_RES = ["Sacado", "Soltado", "Se fue"];
+  let piques = leer("piques", []), pqLL = null, pqEsp = leer("pq_ult", "Dorado"), pqRes = "Sacado";
+  const capaPq = L.layerGroup();
+  sobre.piques = ["Mis piques", capaPq, true];
+  const fechaHora = iso => { const d = new Date(iso); return ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()] + " " + d.getDate() + " " +
+    ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()] + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  const pqTxt = q => fechaHora(q.t) + " · " + q.esp + " · " + q.res + (q.temp != null ? " · " + fT(q.temp) : "") + (q.chl != null ? " · " + clase(q.chl) : "") + (q.prof ? " · " + fP(q.prof) : "") + (q.nota ? " · " + q.nota : "");
+  function pintaPiques() {
+    capaPq.clearLayers();
+    piques.forEach(q => L.marker([q.lat, q.lon], {icon: L.divIcon({className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: '<div class="pq">🐟</div>'})})
+      .bindTooltip(esc(pqTxt(q)), {direction: "top", offset: [0, -10]}).addTo(capaPq));
+    const l = $("l_pq"); l.innerHTML = "";
+    if (!piques.length) { l.innerHTML = '<p class="nota">Todavía no hay piques anotados.</p>'; return; }
+    piques.slice().reverse().forEach(q => { const r = document.createElement("div"); r.className = "pql";
+      r.innerHTML = "<span></span><button aria-label='Ver en el mapa'>◎</button><button aria-label='Borrar pique'>×</button>";
+      r.querySelector("span").textContent = pqTxt(q);
+      const [bv, bb] = r.querySelectorAll("button");
+      bv.addEventListener("click", () => { cerrar(); mapa.setView([q.lat, q.lon], Math.max(mapa.getZoom(), 10)); });
+      bb.addEventListener("click", () => { piques = piques.filter(x => x !== q); guardar("piques", piques); pintaPiques(); });
+      l.appendChild(r); });
+  }
+  const chipsPq = (id, ops, get, set) => { const c = $(id); c.innerHTML = "";
+    ops.forEach(o => { const b = document.createElement("button"); b.textContent = o; b.classList.toggle("on", get() === o); b.setAttribute("aria-pressed", get() === o);
+      b.addEventListener("click", () => { set(o); chipsPq(id, ops, get, set); }); c.appendChild(b); }); };
+  function abrePique(ll) { pqLL = ll; pqRes = "Sacado"; $("pq_nota").value = "";
+    $("pq_donde").textContent = gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + fechaHora(new Date().toISOString());
+    chipsPq("pq_esp", PQ_ESP, () => pqEsp, v => pqEsp = v); chipsPq("pq_res", PQ_RES, () => pqRes, v => pqRes = v);
+    abrir("h_pique"); }
+  $("b_pqok").addEventListener("click", () => { if (!pqLL) return; const ll = pqLL;
+    let pf = valor(D.prof_fina, ll.lat, ll.lng); if (pf == null) pf = valor(D.prof, ll.lat, ll.lng);
+    const tt = tSst(D0.sst ? Object.assign({}, D, {sst: D0.sst, sst_fino: D0.sst_fino}) : D, ll.lat, ll.lng), cc = valor(D0.chl || D.chl, ll.lat, ll.lng);
+    piques.push({t: new Date().toISOString(), lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5), esp: pqEsp, res: pqRes, nota: $("pq_nota").value.trim().slice(0, 80),
+      temp: tt == null ? null : +tt.toFixed(1), chl: cc == null ? null : +cc.toFixed(3), prof: pf && pf > 0 ? Math.round(pf) : null});
+    guardar("piques", piques); guardar("pq_ult", pqEsp); pintaPiques(); cerrar(); $("lect_x").click(); toast("Pique guardado: " + pqEsp); });
+  $("b_pqaqui").addEventListener("click", () => abrePique(pos || mapa.getCenter()));
+  $("b_pqcsv").addEventListener("click", () => {
+    const csv = "fecha,lat,lon,especie,resultado,temp_F,clorofila,prof_m,nota\n" + piques.map(q => [q.t, q.lat, q.lon, q.esp, q.res, q.temp ?? "", q.chl ?? "", q.prof ?? "", '"' + (q.nota || "").replace(/"/g, "'") + '"'].join(",")).join("\n");
+    navigator.clipboard.writeText(csv).then(() => toast("Lista copiada"), () => toast("No se pudo copiar")); });
   const estado = leer("sobre", {}), TG = {};
   const tgs = $("tgs");
   for (const [k, [nom, capa, def]] of Object.entries(sobre)) {
@@ -667,7 +800,16 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const refrescarLect = () => { if (lectLL) $("lect_t").innerHTML = textoPunto(lectLL); };
   mapa.on("click", e => { if (reglaOn) { rB.setLatLng(e.latlng); pintaRegla(); return; } lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
   $("lect_x").addEventListener("click", () => { lectLL = null; mira.remove(); $("lect").classList.remove("on"); });
-  $("lect_wp").addEventListener("click", () => { if (lectLL) agregarWp(lectLL); $("lect_x").click(); });
+  $("lect_wp").addEventListener("click", () => { if (lectLL) { agregarWp(lectLL); toast("Waypoint guardado"); } $("lect_x").click(); });
+  $("lect_ir").addEventListener("click", () => { if (!lectLL) return; agregarWp(lectLL); irA(wps.length - 1); toast("Navegando a " + wps[wps.length - 1].nombre); $("lect_x").click(); });
+  $("lect_med").addEventListener("click", () => { if (lectLL) prendeRegla(lectLL); });
+  $("lect_pq").addEventListener("click", () => { if (lectLL) abrePique(lectLL); });
+  $("lect_sh").addEventListener("click", () => { if (!lectLL) return;
+    const ll = lectLL, t0 = tSst(D, ll.lat, ll.lng), c0 = valor(D.chl, ll.lat, ll.lng);
+    const tx = "Punto de pesca (Pelagia): " + gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + (t0 != null ? " · " + fT(t0) : "") + (c0 != null ? " · " + clase(c0) : "") +
+      "\nhttps://maps.google.com/?q=" + ll.lat.toFixed(5) + "," + ll.lng.toFixed(5);
+    if (navigator.share) navigator.share({text: tx}).catch(() => {});
+    else window.open("https://wa.me/?text=" + encodeURIComponent(tx), "_blank", "noopener"); });
 
   // --- GPS y navegación ---
   let wps = leer("wps", []), activo = leer("activo", null), pos = null, ultima = null, sog = null, cog = null, seguir = true, watchId = null, simT = null, wake = null;
@@ -748,16 +890,16 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   }
   async function mantenerPantalla(on) { try { if (on && "wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); else if (!on && wake) { await wake.release(); wake = null; } } catch (e) {} }
   function gpsOn() {
-    if (!("geolocation" in navigator)) { aviso("Este teléfono no da GPS a la página. Toca el mapa y usa «+ WP», o prueba «Simular viaje»."); abrir("h_rep"); return; }
+    if (!("geolocation" in navigator)) { aviso("Este teléfono no da GPS a la página. Toca el mapa y usa «+ Waypoint»."); abrir("h_ruta"); return; }
     try {
       watchId = navigator.geolocation.watchPosition(p => { aviso("");
         nuevaPos(L.latLng(p.coords.latitude, p.coords.longitude), p.coords.speed == null ? null : p.coords.speed * 1.94384,
           p.coords.heading == null || isNaN(p.coords.heading) ? null : p.coords.heading); },
-        e => { if (e.code === 1) { aviso("GPS bloqueado aquí. Dentro de claude.ai el visor no da acceso al GPS: abre Pelagia desde su sitio propio, o usa «Simular viaje»."); gpsOff(); abrir("h_rep"); }
+        e => { if (e.code === 1) { aviso("GPS bloqueado aquí. Dentro de claude.ai el visor no da acceso al GPS: abre Pelagia desde su sitio propio, o usa «Simular viaje»."); gpsOff(); abrir("h_ruta"); }
                else aviso("Buscando señal GPS…"); },
         {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
       seguir = true; mantenerPantalla(true);
-    } catch (e) { aviso("GPS bloqueado en este visor. Usa «Simular viaje»."); abrir("h_rep"); }
+    } catch (e) { aviso("GPS bloqueado en este visor. Usa «Simular viaje»."); abrir("h_ruta"); }
     actualizar();
   }
   function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; if (!AJ.wake) mantenerPantalla(false); actualizar(); }
@@ -775,7 +917,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (!pos) { gpsOn(); return; }
     seguir = !seguir || true; mapa.setView(pos, Math.max(mapa.getZoom(), 10)); actualizar(); });
   mapa.on("dragstart", () => { if (seguir) { seguir = false; actualizar(); } });
-  $("b_wp").addEventListener("click", () => agregarWp(pos || mapa.getCenter()));
+  $("b_wpaqui").addEventListener("click", () => { agregarWp(pos || mapa.getCenter()); });
   $("b_gps").addEventListener("click", () => { watchId == null ? gpsOn() : gpsOff(); cerrar(); });
   $("b_sim").addEventListener("click", simular);
   $("b_parar").addEventListener("click", () => irA(null));
@@ -837,6 +979,29 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       });
     });
   }
+  // ----- ¿Donde pescar hoy?: especie -> las 3 mejores zonas a tu alcance, con boton para navegar -----
+  function pintaDonde(o, nombre) {
+    const ch = $("donde_esp"), dv = $("donde");
+    if (!ch.childElementCount) Object.keys(ESP).forEach(k => { const b = document.createElement("button"); b.dataset.k = k; b.textContent = ESP[k];
+      b.addEventListener("click", () => ponerIA(espIA === k ? "" : k)); ch.appendChild(b); });
+    ch.querySelectorAll("button").forEach(b => { const on = b.dataset.k === espIA; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    dv.innerHTML = "";
+    if (!espIA || !D.ia || !D.ia[espIA]) { dv.hidden = false;
+      dv.innerHTML = Object.keys(ESP).length ? '<div class="f">Escoge una especie y te doy las 3 mejores zonas a menos de 100 mn de ' + esc(nombre) + ', con distancia, tiempo y combustible.</div>' : '<div class="f">Las zonas aparecen con el próximo reporte.</div>'; return; }
+    dv.hidden = false;
+    const hs = hotspots(espIA, o);
+    const b = document.createElement("b"); b.textContent = ESP[espIA] + " desde " + nombre; dv.appendChild(b);
+    if (!hs.length) { const d = document.createElement("div"); d.textContent = "Hoy no hay zonas fuertes a tu alcance (puede ser por nubes)."; dv.appendChild(d); }
+    hs.forEach((h, i) => { const r = document.createElement("div"); r.className = "hot-l";
+      r.innerHTML = '<span class="n"></span><div></div><button class="btn prim">Ir</button>';
+      r.querySelector(".n").textContent = i + 1;
+      r.querySelector("div").textContent = h.d.toFixed(0) + " mn al " + h.br.toFixed(0) + "° · " + viaje(h.d) + " · " + topTxt(h.s) + " · " + h.motivos.join(", ");
+      r.querySelector("button").setAttribute("aria-label", "Navegar a la zona " + (i + 1));
+      r.querySelector("button").addEventListener("click", () => { agregarWp(h.ll); wps[wps.length - 1].nombre = ESP[espIA] + " " + (i + 1); irA(wps.length - 1); pintarWps(); cerrar();
+        mapa.fitBounds(L.latLngBounds([o, h.ll]).pad(0.25)); toast("Navegando a " + ESP[espIA] + " " + (i + 1)); });
+      dv.appendChild(r); });
+    const f = document.createElement("div"); f.className = "f"; f.textContent = "Las zonas son estimaciones del modelo, no garantía. Revisa que no caigan en aguas de otro país."; dv.appendChild(f);
+  }
   function reporteDesde() {
     const o = pos || L.latLng(LIB.lat, LIB.lon), nombre = pos ? "tu posición" : LIB.nombre;
     let mejor = null;
@@ -861,18 +1026,20 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       (w && ol != null ? " · " : "") + (ol != null ? "olas " + fOla(ol) + (per != null ? " cada " + per.toFixed(0) + " s" : "") : "") + ".");
     const rems = (C.remolinosAct || C.remolinos || []).map(r => ({r, dr: distRumbo(o, L.latLng(r.lat, r.lon))})).filter(x => x.dr[0] <= 200).sort((a, b) => a.dr[0] - b.dr[0]);
     if (rems.length) add("div", "Remolinos: " + rems.slice(0, 2).map(x => (x.r.cm > 0 ? "caliente" : "frío") + " a " + x.dr[0].toFixed(0) + " mn al " + x.dr[1].toFixed(0) + "° (" + (x.r.cm > 0 ? "+" : "−") + Math.abs(x.r.cm).toFixed(0) + " cm)").join(" · ") + ". Las orillas son lo bueno.");
-    if (espIA && D.ia && D.ia[espIA]) {
-      const hs = hotspots(espIA, o);
-      add("b", "Zonas probables para " + ESP[espIA].toLowerCase()).style.display = "block";
-      if (!hs.length) add("div", "Hoy no hay zonas fuertes a tu alcance.");
-      hs.forEach((h, i) => add("div", (i + 1) + ") " + h.d.toFixed(0) + " mn al " + h.br.toFixed(0) + "° · " + topTxt(h.s) + " · " + h.motivos.join(", ") + ". " + viaje(h.d) + "."));
-    }
+    pintaDonde(o, nombre);
     pintaHot(o);
     if (C.marcoTxt) add("div", "Viendo el día " + C.marcoTxt + ".").className = "f"; else add("div", "Temperatura del " + fechaCorta(C.fechas && C.fechas.sst) + " · clorofila del " + fechaCorta(C.fechas && C.fechas.chl) + " (NOAA publica con 1 a 3 días de atraso)" + (C.fechas && C.fechas.viento ? " · viento y olas: pronóstico para hoy" : "") + ".").className = "f";
   }
   reporteDesde();
   $("b_mas").addEventListener("click", reporteDesde); $("b_chip").addEventListener("click", reporteDesde);
-  pintarWps(); actualizar();
+  pintarWps(); actualizar(); pintaPiques();
+  // boton "¿Dónde pescar?" sobre el mapa
+  const btnDonde = L.control({position: "bottomright"});
+  btnDonde.onAdd = () => { const b = L.DomUtil.create("button", "infobtn dondebtn"); b.type = "button"; b.setAttribute("aria-label", "¿Dónde pescar hoy?");
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 12c2.5-3.5 5.5-5 8.5-5 3 0 5.5 2 6.5 5-1 3-3.5 5-6.5 5-3 0-6-1.5-8.5-5Z"/><path d="M7 12 2 8v8z"/><circle cx="17.5" cy="11" r="1" fill="currentColor"/></svg>';
+    L.DomEvent.disableClickPropagation(b);
+    b.addEventListener("click", () => { reporteDesde(); abrir("h_rep"); $("h_rep").scrollTop = 0; }); return b; };
+  btnDonde.addTo(mapa);
 
   // ----- zonas probables (IA) -----
   mapa.createPane("ia").style.zIndex = 370;
@@ -932,9 +1099,14 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       lbl.textContent = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + " · " + (m.tipo === "pronostico" ? "pronóstico (modelo)" : "satélite") + (falta ? " · sin " + NOMB[actual] : "");
       lbl.classList.toggle("pron", m.tipo === "pronostico"); lbl.hidden = false;
     }
-    pintaFlechas(D); refrescarLect(); reporteDesde();
+    pintaFlechas(D); refrescarLect(); reporteDesde(); pintaPill();
     $("t_dias").querySelectorAll("button").forEach((b, j) => { const on = j === (i == null ? iHoy : i); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   }
+  function pintaPill() { const pl = $("t_pill"); if (!pl) return; const m = marcoAct == null ? null : TL[marcoAct];
+    const dia = !m || m.hoy ? "Hoy" : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóst.)" : "");
+    pl.textContent = AJ.dias ? "Ocultar días ▾" : "📅 " + dia + " · días ▴"; pl.classList.toggle("otro", !!m && !m.hoy);
+    pl.setAttribute("aria-expanded", !!AJ.dias); }
+  function abreDias(on, ini) { AJ.dias = !!on; if (!ini) guardaAJ(); $("tiempo").hidden = !AJ.dias; mapa.invalidateSize(); pintaPill(); if ($("aj_tiempo")) $("aj_tiempo").checked = AJ.dias; }
   const TL = MARCOS.filter(m => m.k < 0).concat([{hoy: true, fecha: C.fechas && C.fechas.sst}], MARCOS.filter(m => m.k > 0));
   const iHoy = TL.findIndex(m => m.hoy);
   if (MARCOS.length) {
@@ -953,10 +1125,15 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       let i = marcoAct == null ? iHoy : marcoAct;
       const paso = () => { i = (i + 1) % TL.length; ponerMarco(TL[i].hoy ? null : i); };
       paso(); playT = setInterval(paso, 1400); });
-    $("tiempo").hidden = !AJ.tiempo;
+    // boton "Días" sobre el mapa: abre o cierra la fila de dias (asi el mapa queda mas grande)
+    const pill = document.createElement("button"); pill.id = "t_pill"; pill.type = "button"; $("mapa").appendChild(pill);
+    L.DomEvent.disableClickPropagation(pill);
+    pill.addEventListener("click", () => abreDias(!AJ.dias));
+    window.__abreDias = abreDias;
+    abreDias(AJ.dias, true);
     ponerMarco(null);
   }
-  seg.addEventListener("click", () => setTimeout(() => { if (marcoAct != null) ponerMarco(marcoAct); }, 0));
+  window.__trasBase = () => { if (marcoAct != null) ponerMarco(marcoAct); };
 
   // ----- combinaciones rapidas -----
   let misCombos = leer("combos", []), comboAct = leer("combo", null);
@@ -1004,23 +1181,21 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const nv = $("aj_niv"); nv.innerHTML = "";
     NIVELES.forEach(ft => { const b = document.createElement("button"), on = AJ.niv.includes(ft); b.textContent = fPc(ft * 0.3048); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
       b.addEventListener("click", () => { AJ.niv = on ? AJ.niv.filter(x => x !== ft) : AJ.niv.concat(ft); guardaAJ(); pintaAjustes(); if (FCPROF) armarProf(FCPROF); else cargarProf(); }); nv.appendChild(b); });
-    $("aj_tiempo").checked = AJ.tiempo !== false; $("aj_etqp").checked = AJ.etqProf; $("aj_etqpto").checked = AJ.etqPto; $("aj_sol").checked = document.body.classList.contains("sol"); $("aj_wake").checked = AJ.wake;
+    $("aj_tiempo").checked = !!AJ.dias; $("aj_etqp").checked = AJ.etqProf; $("aj_etqpto").checked = AJ.etqPto; $("aj_wake").checked = AJ.wake;
   }
   function refrescarUnidades() { pintaLey(); if (FCPROF) armarProf(FCPROF); refrescarLect(); reporteDesde(); actualizar(); }
   $("aj_vel").addEventListener("change", e => { let v = parseFloat(e.target.value); if (!(v > 0)) v = 22; AJ.vel = AJ.v === "kmh" ? v / 1.852 : v; guardaAJ(); refrescarLect(); reporteDesde(); });
   $("aj_gph").addEventListener("change", e => { const v = parseFloat(e.target.value); AJ.gph = v > 0 ? v : 0; guardaAJ(); refrescarLect(); reporteDesde(); });
   $("aj_etqp").addEventListener("change", e => { AJ.etqProf = e.target.checked; guardaAJ(); etiquetas(); });
   $("aj_etqpto").addEventListener("change", e => { AJ.etqPto = e.target.checked; guardaAJ(); etiquetas(); });
-  $("aj_sol").addEventListener("change", e => ponerSol(e.target.checked));
-  $("aj_tiempo").addEventListener("change", e => { AJ.tiempo = e.target.checked; guardaAJ(); $("tiempo").hidden = !AJ.tiempo || !MARCOS.length;
-    if (!AJ.tiempo) { if (window.__pararPlay) window.__pararPlay(); ponerMarco(null); } });
+  $("aj_tiempo").addEventListener("change", e => { if (window.__abreDias) window.__abreDias(e.target.checked); });
   $("aj_wake").addEventListener("change", e => { AJ.wake = e.target.checked; guardaAJ(); mantenerPantalla(AJ.wake || watchId != null); });
   if (AJ.wake) mantenerPantalla(true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (AJ.wake || watchId != null)) mantenerPantalla(true); });
   let armado = false;
   $("b_reset").addEventListener("click", () => {
     if (!armado) { armado = true; $("b_reset").textContent = "Toca otra vez para confirmar"; setTimeout(() => { armado = false; $("b_reset").textContent = "Restablecer ajustes"; }, 4000); return; }
-    ["ajustes", "base", "encima", "opac", "sobre", "flechas", "puerto", "sol", "combos", "combo", "vista"].forEach(k => { try { localStorage.removeItem("pelagia_" + k); } catch (e) {} });
+    ["ajustes", "base", "encima", "opac", "sobre", "flechas", "puerto", "sol", "modo", "combos", "combo", "vista"].forEach(k => { try { localStorage.removeItem("pelagia_" + k); } catch (e) {} });
     location.reload(); });
   // estado sin senal
   async function estadoOff() {
@@ -1042,6 +1217,18 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const abreAj = () => { pintaAjustes(); estadoOff(); };
   document.querySelector(".infobtn").addEventListener("click", abreAj); $("b_aj2").addEventListener("click", abreAj);
   pintaP(); pintaAjustes(); estadoOff(); actualizar();
+  $("b_tour").addEventListener("click", () => { cerrar(); setTimeout(() => window.__tour(), 250); });
+  // aviso "listo sin señal": una vez por reporte, cuando el telefono ya guardo los datos
+  const enClaude = /claude\.ai|claudeusercontent/.test(location.hostname);
+  const revisaOff = async () => {
+    if (!navigator.onLine) { toast("Sin señal · usando el reporte guardado", 4000); return true; }
+    if (enClaude || !("caches" in window) || leer("offok", "") === VER) return true;
+    try { let ok = 0; for (const k of await caches.keys()) { const c = await caches.open(k);
+        for (const u of ["datos.json", "capas.json", "capa_sst.png"]) if (await c.match(new URL(u, location.href).href, {ignoreSearch: true})) ok++; }
+      if (ok >= 3) { guardar("offok", VER); toast("✓ Listo para usar sin señal", 4000); return true; } } catch (e) {}
+    return false; };
+  setTimeout(async () => { if (!(await revisaOff())) setTimeout(revisaOff, 20000); }, 7000);
+  window.addEventListener("offline", () => toast("Sin señal · usando el reporte guardado", 4000));
 }).catch(err => { $("mapa").textContent = "No se pudo cargar el mapa: " + err; });
 
 // --- instalar como app y uso sin señal (solo en el sitio propio; claude.ai no lo permite) ---
@@ -1074,6 +1261,7 @@ body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}
 .diamante{width:16px;height:16px;background:#FFE600;border:2px solid #000;transform:rotate(45deg)}
 .rem{font:700 12px/1 system-ui,sans-serif;white-space:nowrap;padding:3px 6px;border-radius:8px;transform:translate(-50%,-50%);color:#fff}
 .rem.cal{background:rgba(200,40,30,.85)}.rem.fri{background:rgba(30,100,200,.85)}
+.dondebtn{margin:0 10px 8px 0!important}
 .reglabtn.on{background:#FFE600!important;color:#000!important;border-color:#000!important}
 .pinr{width:30px;height:30px;border-radius:50%;background:#FFE600;color:#000;border:2px solid #000;font:800 15px/26px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .etqr{transform:translate(-50%,-140%);white-space:nowrap;background:rgba(7,19,31,.92);color:#fff;border:1px solid #FFE600;border-radius:10px;padding:5px 9px;font:700 14px/1.25 system-ui,sans-serif;text-align:center;pointer-events:none}
