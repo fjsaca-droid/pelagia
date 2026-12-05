@@ -413,6 +413,29 @@ const pintaEscala = () => { const el = document.querySelector(".escala-mn"); if 
   const v = mnPor100 * 0.8;   // recuadro fijo de 80 px; cambia el numero, no el tamano
   el.style.width = "80px"; el.firstChild.textContent = (v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2)) + " mn"; };
 mapa.on("zoomend moveend", pintaEscala);
+// regla: dos pines (A y B) que se arrastran para medir distancia y rumbo
+let reglaOn = false; const capaRegla = L.layerGroup();
+const pinRegla = l => L.divIcon({className: "", html: '<div class="pinr">' + l + '</div>', iconSize: [34, 34], iconAnchor: [17, 17]});
+const rA = L.marker([0, 0], {icon: pinRegla("A"), draggable: true, autoPan: true, zIndexOffset: 900}).addTo(capaRegla);
+const rB = L.marker([0, 0], {icon: pinRegla("B"), draggable: true, autoPan: true, zIndexOffset: 900}).addTo(capaRegla);
+const rLinea = L.polyline([], {color: "#FFE600", weight: 3, dashArray: "8 6", interactive: false}).addTo(capaRegla);
+const rEtq = L.marker([0, 0], {interactive: false, icon: L.divIcon({className: "", html: "", iconSize: null})}).addTo(capaRegla);
+const pintaRegla = () => { const a = rA.getLatLng(), b = rB.getLatLng(); rLinea.setLatLngs([a, b]);
+  const [d, br] = distRumbo(a, b), km = d * 1.852;
+  const txt = (d >= 10 ? d.toFixed(1) : d.toFixed(2)) + " mn" + (AJ.v === "kmh" ? " (" + km.toFixed(1) + " km)" : "") + " · " + Math.round(br) + "° " + rumboTxt(br);
+  rEtq.setLatLng(L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2));
+  rEtq.setIcon(L.divIcon({className: "", iconSize: null, html: '<div class="etqr">' + txt + '<small>' + viaje(d) + '</small></div>'})); };
+rA.on("drag", pintaRegla); rB.on("drag", pintaRegla);
+const regla = L.control({position: "bottomleft"});
+regla.onAdd = () => { const b = L.DomUtil.create("button", "infobtn reglabtn"); b.type = "button"; b.setAttribute("aria-label", "Medir distancia");
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>';
+  L.DomEvent.disableClickPropagation(b);
+  b.addEventListener("click", () => { reglaOn = !reglaOn; b.classList.toggle("on", reglaOn);
+    if (reglaOn) { const s = mapa.getSize(); rA.setLatLng(mapa.containerPointToLatLng([s.x * 0.3, s.y * 0.45])); rB.setLatLng(mapa.containerPointToLatLng([s.x * 0.7, s.y * 0.55]));
+      capaRegla.addTo(mapa); pintaRegla(); const lx = document.getElementById("lect_x"); if (lx) lx.click(); }
+    else capaRegla.remove(); });
+  return b; };
+regla.addTo(mapa);
 
 const FIJO = "e1";   // version de los archivos fijos (costa, profundidades, relieve): se guardan en el telefono
 const fechaCorta = f => { if (!f) return "?"; const m = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"]; const p = f.split("-"); return (+p[2]) + " " + m[+p[1] - 1]; };
@@ -641,7 +664,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       (pos ? "de tu posición" : "de " + esc(LIB.nombre)) + " " + viaje(d) + (extra.length ? "<br>" + extra.join(" · ") : "");
   };
   const refrescarLect = () => { if (lectLL) $("lect_t").innerHTML = textoPunto(lectLL); };
-  mapa.on("click", e => { lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
+  mapa.on("click", e => { if (reglaOn) { rB.setLatLng(e.latlng); pintaRegla(); return; } lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
   $("lect_x").addEventListener("click", () => { lectLL = null; mira.remove(); $("lect").classList.remove("on"); });
   $("lect_wp").addEventListener("click", () => { if (lectLL) agregarWp(lectLL); $("lect_x").click(); });
 
@@ -1048,6 +1071,11 @@ body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}
 .diamante{width:16px;height:16px;background:#FFE600;border:2px solid #000;transform:rotate(45deg)}
 .rem{font:700 12px/1 system-ui,sans-serif;white-space:nowrap;padding:3px 6px;border-radius:8px;transform:translate(-50%,-50%);color:#fff}
 .rem.cal{background:rgba(200,40,30,.85)}.rem.fri{background:rgba(30,100,200,.85)}
+.reglabtn.on{background:#FFE600!important;color:#000!important;border-color:#000!important}
+.pinr{width:30px;height:30px;border-radius:50%;background:#FFE600;color:#000;border:2px solid #000;font:800 15px/26px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.etqr{transform:translate(-50%,-140%);white-space:nowrap;background:rgba(7,19,31,.92);color:#fff;border:1px solid #FFE600;border-radius:10px;padding:5px 9px;font:700 14px/1.25 system-ui,sans-serif;text-align:center;pointer-events:none}
+.etqr small{display:block;font-weight:500;font-size:12px;color:#C9D7DF}
+body.sol .etqr{background:#fff;color:#000;border-color:#000}body.sol .etqr small{color:#333}
 .hot{width:26px;height:26px;border-radius:50%;background:#E0006B;color:#fff;border:2px solid #fff;font:700 14px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
 </style>
 </body></html>
