@@ -568,9 +568,21 @@ def mapa(lats, lons, grid, titulo, archivo, cmap, etiqueta, norm=None, cortes=No
 
 # ======================= MAPA INTERACTIVO =======================
 
+def _cmap_temp():
+    """Escala de temperatura estilo carta de pesca, en tonos suaves:
+    morado -> azul -> celeste -> cian -> verde -> verde amarillo -> amarillo -> naranja -> rojo."""
+    from matplotlib import colors
+    paradas = [(0.00, "#6A2C91"), (0.08, "#4040BF"), (0.20, "#3F80E0"), (0.32, "#6EC3F0"), (0.42, "#80E2E0"),
+               (0.52, "#90E29C"), (0.62, "#BCE36C"), (0.72, "#F1E05A"), (0.82, "#F5A543"), (0.92, "#E8623A"), (1.00, "#B83327")]
+    return colors.LinearSegmentedColormap.from_list("pelagia_t", paradas)
+
+
+CMAP_T = _cmap_temp()
+
+
 def pasos_temp(fmin, fmax):
     """Franjas de color de temperatura: cada 0.5 °F (o 1 °F si el rango es grande)."""
-    paso = 0.5 if fmax - fmin <= 7 else 1.0
+    paso = 0.5 if fmax - fmin <= 11 else 1.0
     return list(np.arange(fmin, fmax + paso / 2, paso))
 
 
@@ -1158,7 +1170,7 @@ def generar_linea_tiempo(carpeta, f_obs, fmin, fmax, mascara_mar, sst_hoy=None, 
             la, lo, s, rell, obs_s = sst
             if mascara_mar is not None:
                 m = _regrid(*mascara_mar, la, lo); s = np.where(m, s, np.nan); obs_s = np.where(m, obs_s, np.nan)
-            _png_capa(a_f(s), os.path.join(carpeta, "t", f"sst_{n}.png"), "turbo", fmin, fmax, relleno=rell, pasos=pasos_temp(fmin, fmax), fino=3)
+            _png_capa(a_f(s), os.path.join(carpeta, "t", f"sst_{n}.png"), CMAP_T, fmin, fmax, relleno=rell, pasos=pasos_temp(fmin, fmax), fino=3)
             img["sst"] = dict(archivo=f"t/sst_{n}.png", limites=_limites(la, lo))
             datos["sst"] = _grilla_json(la[::2], lo[::2], a_f(s)[::2, ::2], 1)
             try:
@@ -1248,15 +1260,15 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     la2, lo2, chl = chl_t
     rell = (lambda g, n=None: rellenar_costa(g, n)) if TIERRA is not None else (lambda g, n=None: g)
     if relleno is not None:
-        _png_capa(rell(a_f(sst)), os.path.join(carpeta, "capa_sst.png"), "turbo", fmin, fmax, relleno=relleno, pasos=pasos_temp(fmin, fmax), fino=3)
+        _png_capa(rell(a_f(sst)), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, relleno=relleno, pasos=pasos_temp(fmin, fmax), fino=3)
     else:
-        _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), "turbo", fmin, fmax, nubes=NUBES[0], pasos=pasos_temp(fmin, fmax), fino=3)
+        _png_capa(rell(a_f(sst), NUBES[0]), os.path.join(carpeta, "capa_sst.png"), CMAP_T, fmin, fmax, nubes=NUBES[0], pasos=pasos_temp(fmin, fmax), fino=3)
     _png_capa(rell(chl), os.path.join(carpeta, "capa_chl.png"), "viridis", norm=LogNorm(0.05, 5), color_nan="#1c232b")
     capas_img = {"sst": dict(archivo="capa_sst.png", limites=_limites(la, lo))}
     datos = {"sst": _grilla_json(la, lo, a_f(sst), 1), "chl": _grilla_json(la2, lo2, chl, 2)}
     if sst_n is not None:
         ln, lon_n, gn = sst_n
-        _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), "turbo", fmin, fmax, pasos=pasos_temp(fmin, fmax), fino=2)
+        _png_capa(rell(a_f(gn)), os.path.join(carpeta, "capa_nubes.png"), CMAP_T, fmin, fmax, pasos=pasos_temp(fmin, fmax), fino=2)
         capas_img["nubes"] = dict(archivo="capa_nubes.png", limites=_limites(ln, lon_n))
         datos["nubes"] = _grilla_json(ln, lon_n, a_f(gn), 1)
     capas_img["chl"] = dict(archivo="capa_chl.png", limites=_limites(la2, lo2))
@@ -1303,8 +1315,8 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     capas = dict(
         imagenes=capas_img,
         fechas=fechas or {},
-        leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones("turbo", pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
-                  "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones("turbo", pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
+        leyendas={"sst": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones(CMAP_T, pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
+                  "nubes": dict(bajo=f"{fmin:g} °F", alto=f"{fmax:g} °F", grad=escalones(CMAP_T, pasos_temp(fmin, fmax)), pasos=[float(x) for x in pasos_temp(fmin, fmax)]),
                   "chl": dict(bajo="0.05 mg/m³", alto="5 mg/m³", grad=degradado("viridis")),
                   "fondo": dict(bajo="20 000 ft", alto="0 ft", grad="#04122B, #0B3D7A, #1F7BB8, #58B9D8, #BDEBF2"),
                   "olas": dict(bajo="0 ft", alto="12 ft", grad=degradado("YlGnBu")),
@@ -2414,9 +2426,10 @@ def main():
     vals = sst_f[zona & ~np.isnan(sst_f)]
     if vals.size < 50:
         vals = sst_f[~np.isnan(sst_f)]
-    fmin, fmax = math.floor(np.percentile(vals, 2) * 2) / 2, math.ceil(np.percentile(vals, 98) * 2) / 2
-    if fmax - fmin < 3:   # minimo 3 °F de rango para no exagerar diferencias minimas
-        c = (fmin + fmax) / 2; fmin, fmax = math.floor((c - 1.5) * 2) / 2, math.ceil((c + 1.5) * 2) / 2
+    # rango amplio (como las cartas de pesca): de lo mas frio a lo mas caliente de la zona, minimo 8 °F, en medios grados
+    fmin, fmax = math.floor(np.percentile(vals, 0.5) * 2) / 2, math.ceil(np.percentile(vals, 99.5) * 2) / 2
+    if fmax - fmin < 8:
+        c = (fmin + fmax) / 2; fmin, fmax = math.floor((c - 4) * 2) / 2, math.ceil((c + 4) * 2) / 2
 
     cortes_fc = _cortes_filtrados(la, lo, grad)
     print(f"  {len(cortes_fc['features'])} cortes de temperatura")
@@ -2450,19 +2463,19 @@ def main():
     print("  generando mapas ...")
     bati_sv = (bati_fina if (not es_demo and bati_fina is not None) else bati)
     mapa(la, lo, sst_f, f"El Salvador · temperatura (°F) · {f_sst} · {fuente_sst}",
-         os.path.join(carpeta, "temperatura_sv.png"), "turbo", "°F", bati=bati_sv, zoom=ZOOM_SV, vmin=fmin, vmax=fmax,
+         os.path.join(carpeta, "temperatura_sv.png"), CMAP_T, "°F", bati=bati_sv, zoom=ZOOM_SV, vmin=fmin, vmax=fmax,
          cortes_fc=cortes_fc)
     mapa(la, lo, sst_f, f"Cortes detectados (°F) · {f_sst} · {fuente}",
-         os.path.join(carpeta, "cortes.png"), "turbo", "°F", bati=bati, vmin=fmin, vmax=fmax, cortes_fc=cortes_fc)
+         os.path.join(carpeta, "cortes.png"), CMAP_T, "°F", bati=bati, vmin=fmin, vmax=fmax, cortes_fc=cortes_fc)
     mapa(la, lo, sst_f, f"Pacífico de Centroamérica · temperatura (°F) · {f_sst}",
-         os.path.join(carpeta, "temperatura.png"), "turbo", "°F", bati=bati, vmin=fmin, vmax=fmax)
+         os.path.join(carpeta, "temperatura.png"), CMAP_T, "°F", bati=bati, vmin=fmin, vmax=fmax)
     mapa(la2, lo2, chl, f"Clorofila (mg/m³), promedio 5 días al {f_chl} · {fuente}",
          os.path.join(carpeta, "clorofila.png"), "viridis", "mg/m³", norm=LogNorm(0.05, 5), bati=bati)
     extra = ""
     if sst_nubes and fuente_sst.startswith("pase"):
         ln, lon_n, gn, fn = sst_nubes
         mapa(ln, lon_n, a_f(gn), f"El Salvador · promedio sin nubes MUR (°F) · {fn}",
-             os.path.join(carpeta, "sin_nubes_sv.png"), "turbo", "°F", bati=bati, zoom=ZOOM_SV, vmin=fmin, vmax=fmax)
+             os.path.join(carpeta, "sin_nubes_sv.png"), CMAP_T, "°F", bati=bati, zoom=ZOOM_SV, vmin=fmin, vmax=fmax)
         extra = '<h2>Promedio sin nubes (MUR)</h2><img src="sin_nubes_sv.png" alt="Temperatura sin nubes El Salvador">'
 
     nm, rumbo = distancia_rumbo(PUERTOS["La Libertad"], (blat, blon))
