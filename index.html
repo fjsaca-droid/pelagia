@@ -983,10 +983,11 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
         const div = document.createElement("div");
         const wi = wps.findIndex(w => distRumbo(h.ll, L.latLng(w.lat, w.lon))[0] < 0.3);
         if (wi >= 0) { menuWp(wi); return; }
-        div.innerHTML = "<b></b><div class='nota' style='margin:4px 0 8px'></div><div class='fila' style='margin:0'><button class='btn prim'>Navegar aquí</button></div>";
+        div.innerHTML = "<b></b><div class='nota' style='margin:4px 0 8px'></div><div class='fila' style='margin:0'><button class='btn prim'>Navegar aquí</button><button class='btn'>Quitar zonas IA</button></div>";
         div.querySelector("b").textContent = ESP[espIA] + " · zona " + (i + 1) + " · " + topTxt(h.s) + " del mar";
         div.querySelector("div").textContent = gm(h.ll.lat, "lat") + " " + gm(h.ll.lng, "lon") + " · " + h.d.toFixed(1) + " mn al " + h.br.toFixed(0) + "° · " + viaje(h.d) + " · " + h.motivos.join(", ");
         const pp = L.popup().setLatLng(h.ll).setContent(div).openOn(mapa);
+        div.querySelectorAll("button")[1].addEventListener("click", () => { mapa.closePopup(pp); ponerIA(""); toast("Zonas IA quitadas"); });
         div.querySelector("button").addEventListener("click", () => { agregarWp(h.ll); wps[wps.length - 1].nombre = ESP[espIA] + " " + (i + 1); irA(wps.length - 1); mapa.closePopup(pp); });
       });
     });
