@@ -246,7 +246,7 @@ Rango de temperatura en la zona: 83.8 a 88.5 °F (28.8 a 31.4 °C)
 <h3>Waypoints</h3>
 <div id="l_wps"></div>
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
-<button class="btn" id="b_copiagpx">Copiar GPX</button><span id="msg_wp" class="nota"></span></div>
+<button class="btn" id="b_copiagpx">Copiar GPX</button><button class="btn" id="b_wpborra">Borrar todos</button><span id="msg_wp" class="nota"></span></div>
 <h3>Mis piques</h3>
 <p class="nota" style="margin:0">Anota cada pique (especie, hora y punto). Se guardan en este teléfono con la temperatura, el color del agua y la profundidad de ese momento. Con el tiempo sirven para afinar las zonas IA a tu manera de pescar.</p>
 <div class="fila"><button class="btn prim" id="b_pqaqui" style="flex:1">Registrar pique aquí</button><button class="btn" id="b_pqcsv">Copiar lista</button></div>
@@ -798,7 +798,12 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       (pos ? "de tu posición" : "de " + esc(LIB.nombre)) + " " + viaje(d) + (extra.length ? "<br>" + extra.join(" · ") : "");
   };
   const refrescarLect = () => { if (lectLL) $("lect_t").innerHTML = textoPunto(lectLL); };
-  mapa.on("click", e => { if (reglaOn) { rB.setLatLng(e.latlng); pintaRegla(); return; } lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
+  mapa.on("click", e => { if (reglaOn) { rB.setLatLng(e.latlng); pintaRegla(); return; }
+    // toque cerca de un waypoint: abre su menu (navegar / borrar) en vez de la lectura
+    { const pt = mapa.latLngToContainerPoint(e.latlng); let mi = -1, md = 26;
+      wps.forEach((w, i) => { const d = pt.distanceTo(mapa.latLngToContainerPoint([w.lat, w.lon])); if (d < md) { md = d; mi = i; } });
+      if (mi >= 0) { $("lect_x").click(); menuWp(mi); return; } }
+    lectLL = e.latlng; mira.setLatLng(e.latlng).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); });
   $("lect_x").addEventListener("click", () => { lectLL = null; mira.remove(); $("lect").classList.remove("on"); });
   $("lect_wp").addEventListener("click", () => { if (lectLL) { agregarWp(lectLL); toast("Waypoint guardado"); } $("lect_x").click(); });
   $("lect_ir").addEventListener("click", () => { if (!lectLL) return; agregarWp(lectLL); irA(wps.length - 1); toast("Navegando a " + wps[wps.length - 1].nombre); $("lect_x").click(); });
@@ -829,7 +834,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     $("msg_wp").textContent = "Waypoint guardado"; }
   function menuWp(i) {
     const w = wps[i], div = document.createElement("div");
-    div.innerHTML = '<b></b><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar</button></div>';
+    div.innerHTML = '<b></b><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar waypoint</button></div>';
     div.querySelector("b").textContent = w.nombre;
     const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
     div.querySelector("div").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
@@ -918,6 +923,11 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     seguir = !seguir || true; mapa.setView(pos, Math.max(mapa.getZoom(), 10)); actualizar(); });
   mapa.on("dragstart", () => { if (seguir) { seguir = false; actualizar(); } });
   $("b_wpaqui").addEventListener("click", () => { agregarWp(pos || mapa.getCenter()); });
+  let borraArm = false;
+  $("b_wpborra").addEventListener("click", () => { const b = $("b_wpborra");
+    if (!wps.length) return;
+    if (!borraArm) { borraArm = true; b.textContent = "Toca otra vez para borrar " + wps.length; setTimeout(() => { borraArm = false; b.textContent = "Borrar todos"; }, 4000); return; }
+    borraArm = false; b.textContent = "Borrar todos"; wps = []; activo = null; guardarWps(); pintarWps(); actualizar(); toast("Waypoints borrados"); });
   $("b_gps").addEventListener("click", () => { watchId == null ? gpsOn() : gpsOff(); cerrar(); });
   $("b_sim").addEventListener("click", simular);
   $("b_parar").addEventListener("click", () => irA(null));
@@ -971,6 +981,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
         html: '<div class="hot">' + (i + 1) + "</div>"}), zIndexOffset: 900}).addTo(capaHot);
       mk.on("click", ev => { L.DomEvent.stopPropagation(ev);
         const div = document.createElement("div");
+        const wi = wps.findIndex(w => distRumbo(h.ll, L.latLng(w.lat, w.lon))[0] < 0.3);
+        if (wi >= 0) { menuWp(wi); return; }
         div.innerHTML = "<b></b><div class='nota' style='margin:4px 0 8px'></div><div class='fila' style='margin:0'><button class='btn prim'>Navegar aquí</button></div>";
         div.querySelector("b").textContent = ESP[espIA] + " · zona " + (i + 1) + " · " + topTxt(h.s) + " del mar";
         div.querySelector("div").textContent = gm(h.ll.lat, "lat") + " " + gm(h.ll.lng, "lon") + " · " + h.d.toFixed(1) + " mn al " + h.br.toFixed(0) + "° · " + viaje(h.d) + " · " + h.motivos.join(", ");
