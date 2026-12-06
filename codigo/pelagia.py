@@ -2651,7 +2651,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     TL.forEach((m, i) => { const b = document.createElement("button");
       // el boton del ultimo dato de satelite dice "Hoy" solo si es de hoy; si no, su fecha y "último"
       const esHoyReal = m.fecha === hoyLocal;
-      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = esHoyReal ? "Hoy" : (m.fecha ? +m.fecha.slice(8) : "Hoy");
+      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = m.hoy && esHoyReal ? "Hoy" : (m.fecha ? +m.fecha.slice(8) : "Hoy");
       b.lastChild.textContent = m.hoy ? (esHoyReal ? diaSem(m.fecha) : "último") : (esHoyReal ? "hoy" : diaSem(m.fecha));
       if (esHoyReal && !m.hoy) b.classList.add("hoyreal");
       if (m.tipo === "pronostico") b.classList.add("pron"); if (m.hoy) b.classList.add("hoy");
