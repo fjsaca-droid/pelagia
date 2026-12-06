@@ -1239,15 +1239,16 @@ def rtofs_pronostico(dias):
         print("  aviso: falta h5py para el pronostico de temperatura"); return {}
     out = {}
     hoy = datetime.datetime.now(datetime.timezone.utc).date()
-    for atras in (0, 1):
-        corrida = hoy - datetime.timedelta(days=atras)
-        carpeta = f"{RTOFS}/rtofs.{corrida.strftime('%Y%m%d')}"
-        idx = None
-        for f in sorted(dias):
+    idx = None; usadas = {}
+    # cada dia sale de la corrida mas nueva que lo tenga: la de hoy a veces aun no publica los ultimos dias,
+    # y entonces se completa con la de ayer (o antier)
+    for f in sorted(dias):
+        for atras in (0, 1, 2):
+            corrida = hoy - datetime.timedelta(days=atras)
             n = (datetime.date.fromisoformat(f) - corrida).days + 1   # campo de las 00 UTC del dia siguiente = noche local de ese dia
             if n < 1 or n > 8:
                 continue
-            url = f"{carpeta}/rtofs_glo_2ds_f{24 * n:03d}_prog.nc"
+            url = f"{RTOFS}/rtofs.{corrida.strftime('%Y%m%d')}/rtofs_glo_2ds_f{24 * n:03d}_prog.nc"
             try:
                 h = h5py.File(_Remoto(url), "r")
                 if idx is None:
@@ -1260,14 +1261,12 @@ def rtofs_pronostico(dias):
                 i0, i1, j0, j1 = idx
                 lim = lambda a: np.where(np.abs(a) > 1e3, np.nan, a).astype(float)
                 s = lim(h["sst"][0, i0:i1, j0:j1]); u = lim(h["u_velocity"][0, 0, i0:i1, j0:j1]); v = lim(h["v_velocity"][0, 0, i0:i1, j0:j1])
-                out[f] = (la_s, lo_s, s, u * 1.94384, v * 1.94384)
+                out[f] = (la_s, lo_s, s, u * 1.94384, v * 1.94384); usadas[f] = str(corrida)
+                break
             except Exception as e:
-                print("  aviso: RTOFS", url.rsplit("/", 1)[-1], e)
-                if idx is None:
-                    break
-        if out:
-            print(f"  RTOFS {corrida}: {len(out)} dias de pronostico de temperatura")
-            return out
+                print("  aviso: RTOFS", url.split("rtofs.")[-1], e)
+    if out:
+        print(f"  RTOFS: {len(out)} dias de pronostico de temperatura (corridas: {sorted(set(usadas.values()))})")
     return out
 
 
@@ -1284,9 +1283,11 @@ def generar_linea_tiempo(carpeta, f_obs, fmin, fmax, mascara_mar, sst_hoy=None, 
     obs = datetime.date.fromisoformat(f_obs)
     hoy = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-6))).date()
     pasado = [(-k, (obs - datetime.timedelta(days=k)).isoformat()) for k in range(4, 0, -1)]
-    futuro = [(k, (hoy + datetime.timedelta(days=k)).isoformat()) for k in range(1, 6)]
-    rt = rtofs_pronostico({f for _, f in futuro} | {hoy.isoformat()})
-    ref = rt.get(hoy.isoformat())
+    # el pronostico empieza el dia siguiente al ultimo dato de satelite (asi no queda un hueco) y llega hasta hoy + 4
+    n_fut = min(6, max(5, (hoy - obs).days + 4))
+    futuro = [(k, (obs + datetime.timedelta(days=k)).isoformat()) for k in range(1, n_fut + 1)]
+    rt = rtofs_pronostico({f for _, f in futuro} | {hoy.isoformat(), obs.isoformat()})
+    ref = rt.get(obs.isoformat()) or rt.get(hoy.isoformat())   # el modelo el dia del satelite: su cambio desde ahi se suma al satelite
     def suave(a):
         pad = np.pad(a, 2, mode="edge"); pila = np.stack([pad[i:i + a.shape[0], j:j + a.shape[1]] for i in range(5) for j in range(5)])
         with warnings.catch_warnings():
@@ -1606,6 +1607,7 @@ body.sol #marco_lbl{background:#fff;color:#000}
 #t_dias button small{display:block;font-size:10px;font-weight:500;color:var(--mute)}
 #t_dias button.pron{border-style:dashed;border-color:#5a4a2a}
 #t_dias button.hoy small{color:var(--acc)}
+#t_dias button.hoyreal small{color:var(--acc);font-weight:700}
 #t_dias button.on{background:var(--acc);color:#07131F;border-color:var(--acc)}
 #t_dias button.on small{color:#07131F}
 body.sol #t_dias button.on{background:#000;color:#fff}
@@ -2638,18 +2640,22 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     $("t_dias").querySelectorAll("button").forEach((b, j) => { const on = j === (i == null ? iHoy : i); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   }
   function pintaPill() { const pl = $("t_pill"); if (!pl) return; const m = marcoAct == null ? null : TL[marcoAct];
-    const dia = !m || m.hoy ? "Hoy" : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóst.)" : "");
+    const ult = TL[iHoy], dia = !m || m.hoy ? (ult && ult.fecha && ult.fecha !== hoyLocal ? "Último · " + diaSem(ult.fecha) + " " + (+ult.fecha.slice(8)) : "Hoy") : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóst.)" : "");
     pl.textContent = AJ.dias ? "Ocultar días ▾" : "📅 " + dia + " · días ▴"; pl.classList.toggle("otro", !!m && !m.hoy);
     pl.setAttribute("aria-expanded", !!AJ.dias); }
   function abreDias(on, ini) { AJ.dias = !!on; if (!ini) guardaAJ(); $("tiempo").hidden = !AJ.dias; mapa.invalidateSize(); pintaPill(); if ($("aj_tiempo")) $("aj_tiempo").checked = AJ.dias; }
+  const hoyLocal = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
   const TL = MARCOS.filter(m => m.k < 0).concat([{hoy: true, fecha: C.fechas && C.fechas.sst}], MARCOS.filter(m => m.k > 0));
   const iHoy = TL.findIndex(m => m.hoy);
   if (MARCOS.length) {
     TL.forEach((m, i) => { const b = document.createElement("button");
-      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = m.hoy ? "Hoy" : (+m.fecha.slice(8));
-      b.lastChild.textContent = m.hoy ? (m.fecha ? diaSem(m.fecha) : "") : diaSem(m.fecha);
+      // el boton del ultimo dato de satelite dice "Hoy" solo si es de hoy; si no, su fecha y "último"
+      const esHoyReal = m.fecha === hoyLocal;
+      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = esHoyReal ? "Hoy" : (m.fecha ? +m.fecha.slice(8) : "Hoy");
+      b.lastChild.textContent = m.hoy ? (esHoyReal ? diaSem(m.fecha) : "último") : (esHoyReal ? "hoy" : diaSem(m.fecha));
+      if (esHoyReal && !m.hoy) b.classList.add("hoyreal");
       if (m.tipo === "pronostico") b.classList.add("pron"); if (m.hoy) b.classList.add("hoy");
-      b.setAttribute("aria-label", m.hoy ? "Hoy" : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? ", pronóstico" : ", satélite"));
+      b.setAttribute("aria-label", m.hoy ? "Último dato de satélite" + (m.fecha ? ", " + diaSem(m.fecha) + " " + fechaCorta(m.fecha) : "") : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? ", pronóstico" : ", satélite"));
       b.addEventListener("click", () => { pararPlay(); ponerMarco(m.hoy ? null : i); }); $("t_dias").appendChild(b); });
     const pararPlay = () => { if (playT) { clearInterval(playT); playT = null; $("t_play").textContent = "▶"; $("t_play").setAttribute("aria-label", "Correr los días"); } };
     window.__pararPlay = pararPlay;
