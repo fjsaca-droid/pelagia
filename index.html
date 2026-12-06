@@ -81,6 +81,7 @@ body.sol #marco_lbl{background:#fff;color:#000}
 #t_dias button small{display:block;font-size:10px;font-weight:500;color:var(--mute)}
 #t_dias button.pron{border-style:dashed;border-color:#5a4a2a}
 #t_dias button.hoy small{color:var(--acc)}
+#t_dias button.hoyreal small{color:var(--acc);font-weight:700}
 #t_dias button.on{background:var(--acc);color:#07131F;border-color:var(--acc)}
 #t_dias button.on small{color:#07131F}
 body.sol #t_dias button.on{background:#000;color:#fff}
@@ -227,14 +228,14 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°21&#x27;N 88°57&#x27;W
   72 millas náuticas al S de La Libertad
   Temperatura en el corte: 86.2 °F / 30.1 °C  (cambio de 0.05 °C por km)
-  Clorofila: 0.16 mg/m³ - agua verde-azul
+  Clorofila: 0.15 mg/m³ - agua verde-azul
 
-Rango de temperatura en la zona: 83.6 a 89.1 °F (28.7 a 31.7 °C)
+Rango de temperatura en la zona: 83.7 a 88.8 °F (28.7 a 31.5 °C)
 </pre></details>
-<p class="nota">Actualizado 2026-12-06 11:20 UTC</p>
+<p class="nota">Actualizado 2026-12-06 18:00 UTC</p>
 <h3>Imágenes para compartir</h3>
-<div class="imgs"><img src="temperatura_sv.png?v=20261206112013" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261206112013" alt="Cortes" loading="lazy">
-<img src="clorofila.png?v=20261206112013" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261206112013" alt="Temperatura regional" loading="lazy"></div>
+<div class="imgs"><img src="temperatura_sv.png?v=20261206180004" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261206180004" alt="Cortes" loading="lazy">
+<img src="clorofila.png?v=20261206180004" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261206180004" alt="Temperatura regional" loading="lazy"></div>
 
 </section>
 <section class="hoja" id="h_ruta" aria-label="Ruta y waypoints" role="dialog">
@@ -327,13 +328,13 @@ Rango de temperatura en la zona: 83.6 a 89.1 °F (28.7 a 31.7 °C)
 <p class="nota">Costa, esteros, marcas náuticas y fronteras marítimas: contiene información de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© colaboradores de OpenStreetMap</a> / OpenSeaMap, disponible bajo la <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Los datos derivados que usa Pelagia (costa.json, zee.json, marcas) se ofrecen bajo la misma licencia.</p>
 <p class="nota">Límites de aguas entre países: aproximados por equidistancia, no son límites oficiales. Zona de municiones: posición aproximada; confírmala en una carta náutica oficial.</p>
 <p class="nota">Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía. Mapa: Leaflet (BSD).</p>
-<p class="nota">Actualizado 2026-12-06 11:20 UTC</p>
+<p class="nota">Actualizado 2026-12-06 18:00 UTC</p>
 </section>
 </div>
 <script src="lib/leaflet.js"></script>
 <script>
 {
-const VER = "20261206112013";
+const VER = "20261206180004";
 // iPhone, abierto desde el icono de inicio: el sistema reporta la pantalla mas corta (le resta la barra de estado) y deja
 // una franja vacia abajo. Se estira la pagina entera (html, body y la app) al alto real de la pantalla.
 const altoIcono = () => {
@@ -1121,18 +1122,22 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     $("t_dias").querySelectorAll("button").forEach((b, j) => { const on = j === (i == null ? iHoy : i); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   }
   function pintaPill() { const pl = $("t_pill"); if (!pl) return; const m = marcoAct == null ? null : TL[marcoAct];
-    const dia = !m || m.hoy ? "Hoy" : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóst.)" : "");
+    const ult = TL[iHoy], dia = !m || m.hoy ? (ult && ult.fecha && ult.fecha !== hoyLocal ? "Último · " + diaSem(ult.fecha) + " " + (+ult.fecha.slice(8)) : "Hoy") : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóst.)" : "");
     pl.textContent = AJ.dias ? "Ocultar días ▾" : "📅 " + dia + " · días ▴"; pl.classList.toggle("otro", !!m && !m.hoy);
     pl.setAttribute("aria-expanded", !!AJ.dias); }
   function abreDias(on, ini) { AJ.dias = !!on; if (!ini) guardaAJ(); $("tiempo").hidden = !AJ.dias; mapa.invalidateSize(); pintaPill(); if ($("aj_tiempo")) $("aj_tiempo").checked = AJ.dias; }
+  const hoyLocal = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
   const TL = MARCOS.filter(m => m.k < 0).concat([{hoy: true, fecha: C.fechas && C.fechas.sst}], MARCOS.filter(m => m.k > 0));
   const iHoy = TL.findIndex(m => m.hoy);
   if (MARCOS.length) {
     TL.forEach((m, i) => { const b = document.createElement("button");
-      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = m.hoy ? "Hoy" : (+m.fecha.slice(8));
-      b.lastChild.textContent = m.hoy ? (m.fecha ? diaSem(m.fecha) : "") : diaSem(m.fecha);
+      // el boton del ultimo dato de satelite dice "Hoy" solo si es de hoy; si no, su fecha y "último"
+      const esHoyReal = m.fecha === hoyLocal;
+      b.innerHTML = "<span></span><small></small>"; b.firstChild.textContent = esHoyReal ? "Hoy" : (m.fecha ? +m.fecha.slice(8) : "Hoy");
+      b.lastChild.textContent = m.hoy ? (esHoyReal ? diaSem(m.fecha) : "último") : (esHoyReal ? "hoy" : diaSem(m.fecha));
+      if (esHoyReal && !m.hoy) b.classList.add("hoyreal");
       if (m.tipo === "pronostico") b.classList.add("pron"); if (m.hoy) b.classList.add("hoy");
-      b.setAttribute("aria-label", m.hoy ? "Hoy" : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? ", pronóstico" : ", satélite"));
+      b.setAttribute("aria-label", m.hoy ? "Último dato de satélite" + (m.fecha ? ", " + diaSem(m.fecha) + " " + fechaCorta(m.fecha) : "") : diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? ", pronóstico" : ", satélite"));
       b.addEventListener("click", () => { pararPlay(); ponerMarco(m.hoy ? null : i); }); $("t_dias").appendChild(b); });
     const pararPlay = () => { if (playT) { clearInterval(playT); playT = null; $("t_play").textContent = "▶"; $("t_play").setAttribute("aria-label", "Correr los días"); } };
     window.__pararPlay = pararPlay;
