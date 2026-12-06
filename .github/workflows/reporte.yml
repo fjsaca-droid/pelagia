@@ -12,7 +12,7 @@ concurrency: reporte
 jobs:
   reporte:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,7 +20,7 @@ jobs:
           python-version: "3.12"
       - run: pip install numpy matplotlib h5py
       - name: Generar reporte (datos de NOAA)
-        run: python codigo/pelagia.py --salida .
+        run: python -u codigo/pelagia.py --salida .
       - name: Guardar y publicar
         run: |
           git config user.name "Pelagia"
