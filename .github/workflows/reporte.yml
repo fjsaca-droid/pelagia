@@ -12,7 +12,7 @@ concurrency: reporte
 jobs:
   reporte:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,11 +20,14 @@ jobs:
           python-version: "3.12"
       - run: pip install numpy matplotlib h5py
       - name: Generar reporte (datos de NOAA)
-        run: python -u codigo/pelagia.py --salida .
+        # los servidores de NOAA a veces fallan un rato: si falla, espera 5 minutos y lo intenta otra vez
+        run: |
+          timeout 22m python -u codigo/pelagia.py --salida . || { echo "Fallo; reintento en 5 minutos"; sleep 300; timeout 22m python -u codigo/pelagia.py --salida .; }
       - name: Guardar y publicar
         run: |
           git config user.name "Pelagia"
           git config user.email "pelagia@users.noreply.github.com"
           git add -A
           git commit -m "Reporte $(date -u +%Y-%m-%d)" || echo "sin cambios"
+          git pull --rebase -X ours origin main || true
           git push
