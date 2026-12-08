@@ -1,8 +1,8 @@
-PELAGIA - Reporte del 2026-12-06 (NOAA CoastWatch, pase de la tarde (NOAA ACSPO))
+PELAGIA - Reporte del 2026-12-07 (NOAA CoastWatch, pase de la tarde (NOAA ACSPO))
 
-Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°28'N 89°07'W
-  62 millas náuticas al S de La Libertad
-  Temperatura en el corte: 86.2 °F / 30.1 °C  (cambio de 0.10 °C por km)
-  Clorofila: 0.16 mg/m³ - agua verde-azul
+Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°26'N 88°47'W
+  71 millas náuticas al SE de La Libertad
+  Temperatura en el corte: 86.9 °F / 30.5 °C  (cambio de 0.06 °C por km)
+  Clorofila: 0.13 mg/m³ - agua azul limpia
 
-Rango de temperatura en la zona: 83.6 a 89.1 °F (28.7 a 31.7 °C)
+Rango de temperatura en la zona: 83.9 a 88.7 °F (28.9 a 31.5 °C)
