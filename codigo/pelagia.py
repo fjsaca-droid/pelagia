@@ -118,6 +118,14 @@ def bajar(src):
     return np.array(lats), np.array(lons), grid, max(fechas)
 
 
+SIN_CONEXION = set()   # servidores que no aceptaron conexion en esta corrida: no se les vuelve a esperar
+
+
+def _no_conecta(e):
+    """True si el servidor no llego a aceptar la conexion (distinto de una respuesta lenta o un error HTTP)."""
+    return isinstance(e, urllib.error.URLError) and isinstance(getattr(e, "reason", None), TimeoutError)
+
+
 def bajar_vars(server, ds, vars_, tsel, extra="", stride=1, lat_desc=True, lon360=False, _intento_formato=0, promedio=False, caja=None):
     """Baja varias variables de ERDDAP para la region en un tiempo dado. Devuelve lats, lons, {var: grilla}, fecha.
     Prueba solo las 4 combinaciones de orden de latitud y longitud 0-360 que usan los distintos servidores."""
@@ -126,6 +134,8 @@ def bajar_vars(server, ds, vars_, tsel, extra="", stride=1, lat_desc=True, lon36
     lo = f"({o0 + 360}):{stride}:({o1 + 360})" if lon360 else f"({o0}):{stride}:({o1})"
     q = ",".join(f"{v}[{tsel}]{extra}[{la}][{lo}]" for v in vars_)
     url = f"{server}/griddap/{ds}.csv?{q}".replace("[", "%5B").replace("]", "%5D")
+    if server in SIN_CONEXION:
+        raise RuntimeError(f"No se pudo bajar {ds}: {server} sin conexion en esta corrida")
     ultimo = None
     for intento in range(3):
         try:
@@ -137,7 +147,11 @@ def bajar_vars(server, ds, vars_, tsel, extra="", stride=1, lat_desc=True, lon36
                 return bajar_vars(server, ds, vars_, tsel, extra, stride, lat_desc=(n % 2 == 0), lon360=(n >= 2), _intento_formato=n, promedio=promedio, caja=caja)
             raise
         except Exception as e:
-            ultimo = e; import time; time.sleep(15 * (intento + 1))
+            ultimo = e
+            if intento >= 1 and _no_conecta(e):   # cada espera son ~2 min: con dos basta, para no pasarse del limite
+                SIN_CONEXION.add(server)
+                raise RuntimeError(f"No se pudo bajar {ds}: {ultimo}")
+            import time; time.sleep(15 * (intento + 1))
     else:
         raise RuntimeError(f"No se pudo bajar {ds}: {ultimo}")
     filas = list(csv.reader(io.StringIO(texto)))
