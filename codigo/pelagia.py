@@ -1162,11 +1162,11 @@ def sst_fina(fecha, atras):
 GOES = ("https://coastwatch.pfeg.noaa.gov/erddap", "goes_west")   # GOES-West (G-18), temperatura cada hora, ~2 km, con pocas horas de atraso
 
 
-def sst_goes(ref=None, horas=14, stride=2):
+def sst_goes(ref=None, horas=14, stride=3, caja=None):
     """Temperatura de HOY del satelite geoestacionario GOES (una imagen cada hora).
     Junta las ultimas `horas` horas (mediana de los pixeles de mejor calidad) y la ajusta al nivel del pase de la tarde
     (`ref` = (la, lo, sst_c)) para que los colores sean comparables. Devuelve (la, lo, sst_c, relleno, hora_ultima, n_horas)."""
-    a0, a1, o0, o1 = ZONA_SST_FINA
+    a0, a1, o0, o1 = caja or (LAT_MIN, LAT_MAX, LON_MIN, LON_MAX)   # toda la region (antes solo el recuadro de El Salvador)
     t0 = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=horas)).strftime("%Y-%m-%dT%H:00:00Z")
     texto, ultimo = None, None
     if GOES[0] in SIN_CONEXION:   # el servidor ya no respondio en esta corrida: no se espera otra vez
@@ -3199,7 +3199,7 @@ def main():
     goes_ = None
     if not es_demo:
         try:
-            goes_ = sst_goes((sst_fz[0], sst_fz[1], sst_fz[2]) if sst_fz is not None else (la, lo, sst))
+            goes_ = sst_goes((la, lo, sst))   # referencia de toda la region (la fina solo cubre El Salvador)
         except Exception as e:
             print("  aviso: sin temperatura de hoy (GOES):", e)
     ia = None
