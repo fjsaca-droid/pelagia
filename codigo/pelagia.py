@@ -1940,6 +1940,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <p class="nota" style="margin:8px 0 0">Distancia máxima para las zonas recomendadas</p><div class="chips" id="aj_alc"></div>
 <p class="nota">El reporte y la lectura al tocar el mapa usan esto para darte tiempo de llegada y, si pones el consumo, los galones de ida y vuelta.</p>
 <h3>Profundidades</h3>
+<p class="nota" style="margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px">⚠️ Frente a Centroamérica casi todo el fondo está <b>estimado desde satélite</b> (NOAA ETOPO / GEBCO), no medido con sonda. Sirve para ubicar el talud, los cañones y los bajos grandes, pero la profundidad exacta puede variar decenas de metros. No lo uses para navegar.</p>
 <p class="nota" style="margin:0 0 6px">Líneas que se dibujan (toca para quitar o poner):</p>
 <div class="chips" id="aj_niv"></div>
 <label class="tg" for="aj_etqp"><span>Números en las líneas</span><input id="aj_etqp" type="checkbox"></label>
@@ -2302,7 +2303,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (!fc) return; FCPROF = fc; capaProf.clearLayers(); etiqProf.clearLayers();
     const quiere = f => AJ.niv.includes(pies(f.properties.m));
     L.geoJSON(fc, {filter: quiere, style: f => ({color: "#000", weight: f.properties.m >= 1000 ? 1 : 0.8, opacity: 0.7})})
-      .bindTooltip(l => fP(l.feature.properties.m), {sticky: true}).addTo(capaProf);
+      .bindTooltip(l => "≈" + fP(l.feature.properties.m) + " (estimada)", {sticky: true}).addTo(capaProf);
     fc.features.forEach(f => { const c = f.geometry.coordinates; if (c.length < 25 || !quiere(f)) return;
       for (const k of [Math.floor(c.length / 3), Math.floor(2 * c.length / 3)])
         etiqProf.addLayer(L.marker([c[k][1], c[k][0]], {interactive: false, icon: L.divIcon({className: "prof", iconSize: null, html: fPc(f.properties.m)})})); });
@@ -2434,7 +2435,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const partes = [];
     partes.push(fT(t) + (tg != null ? " hoy" : ""));
     if (c != null) partes.push(c < 0.15 ? "agua azul" : c < 0.4 ? "verde-azul" : "agua verde");
-    if (p != null && p > 0) partes.push(fP(p));
+    if (p != null && p > 0) partes.push("≈" + fP(p));
     const w = vec(D.viento, ll.lat, ll.lng), cr = vec(D.corr, ll.lat, ll.lng), ol = valor(D.olas, ll.lat, ll.lng);
     const extra = [];
     if (w) extra.push("viento " + fV(w.vel) + " del " + rumboTxt(w.hacia + 180));
