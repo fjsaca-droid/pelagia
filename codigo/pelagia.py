@@ -175,19 +175,34 @@ def bajar_vars(server, ds, vars_, tsel, extra="", stride=1, lat_desc=True, lon36
     return lats, lons, out, filas[-1][0] if filas else ""
 
 
+# Viento (GFS) y olas (WaveWatch III): primero NOAA CoastWatch (responde bien desde GitHub), si no PacIOOS (Hawaii)
+FUENTES_MAR = {"viento": [("https://coastwatch.pfeg.noaa.gov/erddap", "NCEP_Global_Best", ""), ("https://pae-paha.pacioos.hawaii.edu/erddap", "ncep_global", "")],
+               "olas": [("https://coastwatch.pfeg.noaa.gov/erddap", "NWW3_Global_Best", "[0]"), ("https://pae-paha.pacioos.hawaii.edu/erddap", "ww3_global", "[0]")]}
+
+
+def bajar_mar(tipo, vars_, tsel):
+    errores = []
+    for server, ds, extra in FUENTES_MAR[tipo]:
+        try:
+            return bajar_vars(server, ds, vars_, tsel, extra=extra)
+        except Exception as e:
+            errores.append(f"{ds}: {e}")
+    raise RuntimeError(" / ".join(errores))
+
+
 def bajar_mar_y_viento():
     """Viento (GFS), olas (WaveWatch III) para hoy al mediodia, y corrientes (ultimo dia)."""
     hoy = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT18:00:00Z")   # 12:00 en El Salvador
     res = {}
     try:
         print("  bajando viento (GFS) ...")
-        la, lo, g, t = bajar_vars("https://pae-paha.pacioos.hawaii.edu/erddap", "ncep_global", ["ugrd10m", "vgrd10m"], f"({hoy})")
+        la, lo, g, t = bajar_mar("viento", ["ugrd10m", "vgrd10m"], f"({hoy})")
         res["viento"] = (la, lo, g["ugrd10m"] * 1.94384, g["vgrd10m"] * 1.94384, t)   # m/s -> nudos
     except Exception as e:
         print("  aviso: sin viento:", e)
     try:
         print("  bajando olas (WaveWatch III) ...")
-        la, lo, g, t = bajar_vars("https://pae-paha.pacioos.hawaii.edu/erddap", "ww3_global", ["Thgt", "Tdir", "Tper"], f"({hoy})", extra="[0]")
+        la, lo, g, t = bajar_mar("olas", ["Thgt", "Tdir", "Tper"], f"({hoy})")
         res["olas"] = (la, lo, g["Thgt"] * 3.28084, g["Tdir"], g["Tper"], t)   # m -> pies
     except Exception as e:
         print("  aviso: sin olas:", e)
@@ -1193,12 +1208,12 @@ def mar_dia(fecha, pronostico):
     res = {}
     t = _dia(fecha, "18:00:00")
     try:
-        la, lo, g, _ = bajar_vars(PAC, "ncep_global", ["ugrd10m", "vgrd10m"], t)
+        la, lo, g, _ = bajar_mar("viento", ["ugrd10m", "vgrd10m"], t)
         res["viento"] = (la, lo, g["ugrd10m"] * 1.94384, g["vgrd10m"] * 1.94384)
     except Exception as e:
         print("  aviso: sin viento", fecha, e)
     try:
-        la, lo, g, _ = bajar_vars(PAC, "ww3_global", ["Thgt", "Tdir", "Tper"], t, extra="[0]")
+        la, lo, g, _ = bajar_mar("olas", ["Thgt", "Tdir", "Tper"], t)
         res["olas"] = (la, lo, g["Thgt"] * 3.28084, g["Tdir"], g["Tper"])
     except Exception as e:
         print("  aviso: sin olas", fecha, e)
@@ -1795,10 +1810,11 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="fila" style="margin-top:0"><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
 <p class="nota" style="margin:0">«Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ Waypoint» o «Navegar».</p>
 <h3>Ir a coordenadas</h3>
-<div class="fila" style="margin-bottom:6px"><label class="lbl" for="i_lat" style="width:84px;margin:0">Latitud</label><input id="i_lat" class="txt" type="text" style="flex:1;min-width:0" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="13 20.50 N"></div>
-<div class="fila" style="margin-top:0"><label class="lbl" for="i_lon" style="width:84px;margin:0">Longitud</label><input id="i_lon" class="txt" type="text" style="flex:1;min-width:0" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="89 45.20 W"></div>
-<div class="fila" style="margin-top:0"><button class="btn prim" id="b_coord" style="flex:1">Poner pin</button></div>
-<p class="nota" style="margin:0">Grados y minutos (13 20.50), grados, minutos y segundos (13 20 30) o decimales (13.3417). Latitud Norte y longitud Oeste si no escribes letra. Luego elige «+ WP» o «Navegar».</p>
+<style>.cfila{display:flex;align-items:center;gap:4px;margin:6px 0}.cnom{width:40px;font-size:14px;opacity:.8}.cc{flex:1;min-width:0;text-align:center;padding-left:4px;padding-right:4px}.cu{font-size:18px;opacity:.8;width:10px}.chem{min-width:44px;padding:0 8px}</style>
+<div class="cfila"><span class="cnom">Lat</span><input id="cla_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="13" aria-label="Lat grados"><span class="cu">°</span><input id="cla_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="20" aria-label="Lat minutos"><span class="cu">'</span><input id="cla_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="30" aria-label="Lat segundos"><span class="cu">"</span><button class="btn chem" id="cla_h" aria-label="Cambiar hemisferio">N</button></div>
+<div class="cfila"><span class="cnom">Lon</span><input id="clo_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="89" aria-label="Lon grados"><span class="cu">°</span><input id="clo_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="45" aria-label="Lon minutos"><span class="cu">'</span><input id="clo_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="12" aria-label="Lon segundos"><span class="cu">"</span><button class="btn chem" id="clo_h" aria-label="Cambiar hemisferio">W</button></div>
+<div class="fila" style="margin-top:4px"><button class="btn prim" id="b_coord" style="flex:1">Poner pin</button></div>
+<p class="nota" style="margin:0">Grados, minutos y segundos. Si tu GPS da minutos con decimales (20.50), ponlos en minutos y deja segundos vacío. Toca N/W para cambiar a S/E. Luego elige «+ WP» o «Navegar».</p>
 <h3>Waypoints</h3>
 <div id="l_wps"></div>
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
@@ -2369,24 +2385,27 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   $("lect_wp").addEventListener("click", () => { if (lectLL) { agregarWp(lectLL); toast("Waypoint guardado"); } $("lect_x").click(); });
   $("lect_ir").addEventListener("click", () => { if (!lectLL) return; agregarWp(lectLL); irA(wps.length - 1); toast("Navegando a " + wps[wps.length - 1].nombre); $("lect_x").click(); });
   $("lect_med").addEventListener("click", () => { if (lectLL) prendeRegla(lectLL); });
-  // ----- ir a coordenadas escritas (latitud y longitud por separado): pone el pin y abre la lectura (con + WP y Navegar) -----
-  const leeEje = (t, eje) => {   // "13 20.50 N", "13°20'30\"", "-89.7533", "W89 45.2" -> grados decimales
-    const tk = String(t).toUpperCase().replace(/(\d),(\d)/g, "$1.$2").match(/-?\d+(?:\.\d+)?|[NSEWO]/g) || [];
-    const n = tk.filter(x => !/^[NSEWO]$/.test(x)).map(parseFloat), h = tk.find(x => /^[NSEWO]$/.test(x)) || "";
-    if (!n.length || n.length > 3 || n.slice(1).some(x => x < 0 || x >= 60)) return null;
-    if (h && (eje === "lat" ? !"NS".includes(h) : "NS".includes(h))) return null;
-    let v = Math.abs(n[0]) + (n[1] || 0) / 60 + (n[2] || 0) / 3600;
-    if (eje === "lat") v = (h === "S" || (!h && n[0] < 0)) ? -v : v; else v = h === "E" ? v : -v;   // sin letra: Norte / Oeste
-    return Math.abs(v) <= (eje === "lat" ? 90 : 180) ? v : null;
-  };
-  const ubicarCoord = () => { const la = leeEje($("i_lat").value, "lat"), lo = leeEje($("i_lon").value, "lon");
-    if (la == null) { toast("Revisa la latitud. Ej.: 13 20.50 N"); $("i_lat").focus(); return; }
-    if (lo == null) { toast("Revisa la longitud. Ej.: 89 45.20 W"); $("i_lon").focus(); return; }
+  // ----- ir a coordenadas: 3 casillas (grados, minutos, segundos) para latitud y 3 para longitud -----
+  const CC = ["cla_g", "cla_m", "cla_s", "clo_g", "clo_m", "clo_s"];
+  const leeEje = (pre, max) => { const n = ["_g", "_m", "_s"].map(k => $(pre + k).value.trim().replace(",", "."));
+    if (!n[0] || n.some(x => x && !/^\d+(\.\d+)?$/.test(x))) return null;
+    const [g, m, sg] = n.map(x => x ? parseFloat(x) : 0);
+    if (m >= 60 || sg >= 60) return null;
+    const v = g + m / 60 + sg / 3600; return v <= max ? v : null; };
+  const ubicarCoord = () => { let la = leeEje("cla", 90), lo = leeEje("clo", 180);
+    if (la == null) { toast("Revisa la latitud (grados, minutos, segundos)"); $("cla_g").focus(); return; }
+    if (lo == null) { toast("Revisa la longitud (grados, minutos, segundos)"); $("clo_g").focus(); return; }
+    if ($("cla_h").textContent === "S") la = -la; if ($("clo_h").textContent === "W") lo = -lo;
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
     const ll = L.latLng(la, lo); cerrar(); mapa.setView(ll, Math.max(mapa.getZoom(), 9));
     lectLL = ll; mira.setLatLng(ll).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); };
   $("b_coord").addEventListener("click", ubicarCoord);
-  $("i_lat").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("i_lon").focus(); } });
-  $("i_lon").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); ubicarCoord(); } });
+  $("cla_h").addEventListener("click", e => { e.target.textContent = e.target.textContent === "N" ? "S" : "N"; });
+  $("clo_h").addEventListener("click", e => { e.target.textContent = e.target.textContent === "W" ? "E" : "W"; });
+  CC.forEach((id, i) => { const el = $(id);
+    el.addEventListener("input", () => { if (id.endsWith("_g") && /^\d{2}$/.test(el.value)) $(CC[i + 1]).focus(); });   // grados: 2 cifras y pasa a minutos
+    el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); i < CC.length - 1 ? $(CC[i + 1]).focus() : ubicarCoord(); } }); });
+  $("clo_s").setAttribute("enterkeyhint", "go");
   $("lect_pq").addEventListener("click", () => { if (lectLL) abrePique(lectLL); });
   $("lect_sh").addEventListener("click", () => { if (!lectLL) return;
     const ll = lectLL, t0 = tSst(D, ll.lat, ll.lng), c0 = valor(D.chl, ll.lat, ll.lng);
