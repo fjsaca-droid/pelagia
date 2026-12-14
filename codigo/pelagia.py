@@ -175,13 +175,69 @@ def bajar_vars(server, ds, vars_, tsel, extra="", stride=1, lat_desc=True, lon36
     return lats, lons, out, filas[-1][0] if filas else ""
 
 
-# Viento (GFS) y olas (WaveWatch III): primero NOAA CoastWatch (responde bien desde GitHub), si no PacIOOS (Hawaii)
+# Viento (GFS) y olas (WaveWatch III). Primero NOMADS de NOAA (GRIB2, responde bien desde GitHub);
+# si falla, NOAA CoastWatch y PacIOOS (ERDDAP), que a veces no aceptan conexion desde GitHub.
+NOMADS = "https://nomads.ncep.noaa.gov/cgi-bin"
+NOMADS_MAR = {"viento": ("filter_gfs_0p25.pl", "/gfs.{d}/{c}/atmos", "gfs.t{c}z.pgrb2.0p25.f{f:03d}",
+                         "&var_UGRD=on&var_VGRD=on&lev_10_m_above_ground=on", {"10u": "ugrd10m", "10v": "vgrd10m"}),
+              "olas": ("filter_gfswave.pl", "/gfs.{d}/{c}/wave/gridded", "gfswave.t{c}z.global.0p25.f{f:03d}.grib2",
+                       "&var_HTSGW=on&var_DIRPW=on&var_PERPW=on&lev_surface=on", {"swh": "Thgt", "dirpw": "Tdir", "perpw": "Tper"})}
 FUENTES_MAR = {"viento": [("https://coastwatch.pfeg.noaa.gov/erddap", "NCEP_Global_Best", ""), ("https://pae-paha.pacioos.hawaii.edu/erddap", "ncep_global", "")],
                "olas": [("https://coastwatch.pfeg.noaa.gov/erddap", "NWW3_Global_Best", "[0]"), ("https://pae-paha.pacioos.hawaii.edu/erddap", "ww3_global", "[0]")]}
 
 
+def bajar_nomads(tipo, vars_, tsel):
+    """GFS / GFS-Wave de NOMADS para la hora pedida (tsel = "(AAAA-MM-DDTHH:MM:SSZ)"): usa la corrida mas reciente
+    publicada que no sea posterior a esa hora (pasado: analisis f000 de esa hora; hoy y pronostico: horas adelante)."""
+    import eccodes, tempfile
+    prog, dir_, arch, sel, nombres = NOMADS_MAR[tipo]
+    T = datetime.datetime.strptime(tsel.strip("()"), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    ahora = datetime.datetime.now(datetime.timezone.utc)
+    c = min(T, ahora - datetime.timedelta(hours=3))
+    c = c.replace(hour=c.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    ultimo = None
+    for _ in range(5):   # la corrida mas reciente puede no estar completa: prueba hasta 4 anteriores
+        f = int((T - c).total_seconds() // 3600)
+        if f > 120: f -= f % 3
+        url = (f"{NOMADS}/{prog}?dir={urllib.parse.quote(dir_.format(d=c.strftime('%Y%m%d'), c=c.strftime('%H')))}"
+               f"&file={arch.format(c=c.strftime('%H'), f=f)}{sel}&subregion=&toplat={LAT_MAX}&bottomlat={LAT_MIN}"
+               f"&leftlon={LON_MIN + 360}&rightlon={LON_MAX + 360}")
+        try:
+            datos = urllib.request.urlopen(url, timeout=90).read()
+            if datos[:4] != b"GRIB": raise RuntimeError("respuesta sin GRIB")
+            break
+        except Exception as e:
+            ultimo = e; c -= datetime.timedelta(hours=6)
+    else:
+        raise RuntimeError(f"No se pudo bajar GFS ({tipo}) de NOMADS: {ultimo}")
+    out = {}
+    with tempfile.TemporaryFile() as fh:
+        fh.write(datos); fh.seek(0)
+        while (h := eccodes.codes_grib_new_from_file(fh)) is not None:
+            try:
+                k = nombres.get(eccodes.codes_get(h, "shortName"))
+                if k:
+                    ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
+                    v = eccodes.codes_get_values(h).reshape(nj, ni)
+                    v = np.where(v == eccodes.codes_get(h, "missingValue"), np.nan, v)
+                    la = np.array(eccodes.codes_get_array(h, "distinctLatitudes")); lo = np.array(eccodes.codes_get_array(h, "distinctLongitudes"))
+                    if eccodes.codes_get(h, "jScansPositively") == 0: v = v[::-1]
+                    lo = np.where(lo > 180, lo - 360, lo); orden = np.argsort(lo)
+                    out[k] = (np.sort(la), lo[orden], v[:, orden])
+            finally:
+                eccodes.codes_release(h)
+    if not all(k in out for k in vars_):
+        raise RuntimeError(f"GFS ({tipo}) de NOMADS incompleto: {sorted(out)}")
+    la, lo = out[vars_[0]][0], out[vars_[0]][1]
+    return la, lo, {k: out[k][2] for k in vars_}, T.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def bajar_mar(tipo, vars_, tsel):
     errores = []
+    try:
+        return bajar_nomads(tipo, vars_, tsel)
+    except Exception as e:
+        errores.append(f"NOMADS: {e}")
     for server, ds, extra in FUENTES_MAR[tipo]:
         try:
             return bajar_vars(server, ds, vars_, tsel, extra=extra)

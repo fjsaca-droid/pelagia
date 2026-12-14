@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install numpy matplotlib h5py
+      - run: pip install numpy matplotlib h5py eccodes   # eccodes: lee el GRIB2 de viento y olas (NOMADS)
       - name: Generar reporte (datos de NOAA)
         # los servidores de NOAA a veces fallan un rato: si falla, espera 5 minutos y lo intenta otra vez
         run: |
