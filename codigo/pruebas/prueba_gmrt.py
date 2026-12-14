@@ -16,11 +16,19 @@ def bajar(layer):
         f.write(r.read())
     ds = netCDF4.Dataset(ruta)
     print(layer, {k: v.shape for k, v in ds.variables.items()})
-    v = [k for k in ds.variables if ds.variables[k].ndim == 2][0]
-    z = np.array(ds.variables[v][:], dtype="float32"); z = np.where(np.ma.getmaskarray(ds.variables[v][:]), np.nan, z)
-    xs = [k for k in ds.variables if k.lower() in ("lon", "x", "longitude")]; ys = [k for k in ds.variables if k.lower() in ("lat", "y", "latitude")]
-    lo = np.array(ds.variables[xs[0]][:]); la = np.array(ds.variables[ys[0]][:])
-    if la[0] > la[-1]: la = la[::-1]; z = z[::-1]
+    if "dimension" in ds.variables:   # formato GMT antiguo: z plano, fila 0 = norte
+        nx, ny = [int(x) for x in ds.variables["dimension"][:]]
+        x0, x1 = [float(x) for x in ds.variables["x_range"][:]]; y0, y1 = [float(x) for x in ds.variables["y_range"][:]]
+        zz = ds.variables["z"][:]
+        z = np.where(np.ma.getmaskarray(zz), np.nan, np.ma.getdata(zz)).astype("float32").reshape(ny, nx)[::-1]
+        lo = np.linspace(x0, x1, nx); la = np.linspace(y0, y1, ny)
+    else:
+        v = [k for k in ds.variables if ds.variables[k].ndim == 2][0]
+        z = np.array(ds.variables[v][:], dtype="float32"); z = np.where(np.ma.getmaskarray(ds.variables[v][:]), np.nan, z)
+        xs = [k for k in ds.variables if k.lower() in ("lon", "x", "longitude")]; ys = [k for k in ds.variables if k.lower() in ("lat", "y", "latitude")]
+        lo = np.array(ds.variables[xs[0]][:]); la = np.array(ds.variables[ys[0]][:])
+        if la[0] > la[-1]: la = la[::-1]; z = z[::-1]
+    print(layer, z.shape, "lat", la[0], la[-1], "lon", lo[0], lo[-1], "rango", np.nanmin(z), np.nanmax(z), "NaN %", round(100 * float(np.isnan(z).mean()), 1))
     return la, lo, z
 
 la, lo, topo = bajar("topo")
