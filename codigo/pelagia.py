@@ -1863,7 +1863,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="asa"><h2>Ruta</h2><button data-cierra aria-label="Cerrar">×</button></div>
 <div id="aviso"></div>
 <div class="fila"><button class="btn prim" id="b_wpaqui" style="flex:1">+ Waypoint aquí</button><button class="btn" id="b_gps">Activar GPS</button></div>
-<div class="fila" style="margin-top:0"><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
+<div class="fila" style="margin-top:0"><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar track de hoy</button></div>
 <p class="nota" style="margin:0">«Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ Waypoint» o «Navegar».</p>
 <h3>Ir a coordenadas</h3>
 <style>.cfila{display:flex;align-items:center;gap:4px;margin:6px 0}.cnom{width:40px;font-size:14px;opacity:.8}.cc{flex:1;min-width:0;text-align:center;padding-left:4px;padding-right:4px}.cu{font-size:18px;opacity:.8;width:10px}.chem{min-width:44px;padding:0 8px}</style>
@@ -1875,6 +1875,9 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div id="l_wps"></div>
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
 <button class="btn" id="b_copiagpx">Copiar GPX</button><button class="btn" id="b_wpborra">Borrar todos</button><span id="msg_wp" class="nota"></span></div>
+<h3>Tracks</h3>
+<p class="nota" style="margin:0">Con el GPS encendido, tu ruta se guarda sola en este teléfono: un track por día (se guardan los últimos 30). Con la pantalla apagada o en otra app el teléfono no le da GPS a la página, así que ese tramo queda sin línea. «GPX» lo exporta para el plotter, Navionics o Google Earth.</p>
+<div id="l_trk"></div>
 <h3>Mis piques</h3>
 <p class="nota" style="margin:0">Anota cada pique (especie, hora y punto). Se guardan en este teléfono con la temperatura, el color del agua y la profundidad de ese momento. Con el tiempo sirven para afinar las zonas IA a tu manera de pescar.</p>
 <div class="fila"><button class="btn prim" id="b_pqaqui" style="flex:1">Registrar pique aquí</button><button class="btn" id="b_pqcsv">Copiar lista</button></div>
@@ -2479,6 +2482,64 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   let wps = leer("wps", []), activo = leer("activo", null), pos = null, ultima = null, sog = null, cog = null, seguir = true, watchId = null, simT = null, wake = null;
   const rastro = L.polyline([], {color: "#3DD6D0", weight: 3, opacity: 0.9, interactive: false}).addTo(mapa);
   const linea = L.polyline([], {color: "#FF2D95", weight: 3, dashArray: "8 8", interactive: false}).addTo(mapa);
+  // ----- tracks: la ruta del GPS se guarda en el telefono, uno por dia: {dia, seg: [[[lat, lon, t_seg], ...], ...]} -----
+  let trks = leer("tracks", []), trkGuardado = 0, trkVer = null;
+  const trkOtro = L.polyline([], {color: "#FFB020", weight: 3, opacity: 0.95, interactive: false}).addTo(mapa);
+  const guardarTrks = () => { trkGuardado = Date.now();
+    for (;;) { try { localStorage.setItem("pelagia_tracks", JSON.stringify(trks)); return; }
+      catch (e) { if (trks.length < 2) return; trks.shift(); } } };   // sin espacio: se borra el track mas viejo
+  const trkDe = d => trks.find(x => x.dia === d);
+  const pintarTrkHoy = () => { const t = trkDe(hoyISO()); rastro.setLatLngs(t ? t.seg.map(sg => sg.map(q => [q[0], q[1]])) : []); };
+  function anotarTrk(ll, prec) {
+    if (prec != null && prec > 100) return;   // posicion muy imprecisa: no se guarda
+    const d = hoyISO(), ahora = Math.round(Date.now() / 1000);
+    let t = trkDe(d); if (!t) { t = {dia: d, seg: []}; trks.push(t); trks.sort((a, b) => a.dia < b.dia ? -1 : 1); while (trks.length > 30) trks.shift(); }
+    let sg = t.seg[t.seg.length - 1]; const u = sg && sg[sg.length - 1];
+    if (!u || ahora - u[2] > 600) { sg = []; t.seg.push(sg); }   // mas de 10 min sin GPS: tramo nuevo (sin linea recta en el hueco)
+    else if (distRumbo(L.latLng(u[0], u[1]), ll)[0] < 0.01 && ahora - u[2] < 60) return;   // menos de ~20 m y de 1 min: no hace falta
+    sg.push([+ll.lat.toFixed(5), +ll.lng.toFixed(5), ahora]);
+    const r = rastro.getLatLngs();   // linea de varios tramos: se agrega al ultimo tramo
+    if (!Array.isArray(r[0]) || r.length !== t.seg.length) pintarTrkHoy(); else rastro.addLatLng(ll, r[r.length - 1]);
+    if (Date.now() - trkGuardado > 15000) guardarTrks();
+  }
+  const trkStats = t => { let mn = 0, n = 0; t.seg.forEach(sg => { n += sg.length; for (let i = 1; i < sg.length; i++) mn += distRumbo(L.latLng(sg[i - 1][0], sg[i - 1][1]), L.latLng(sg[i][0], sg[i][1]))[0]; });
+    const pts = t.seg.flat(), hh = x => { const f = new Date(x * 1000); return String(f.getHours()).padStart(2, "0") + ":" + String(f.getMinutes()).padStart(2, "0"); };
+    return {mn, n, ini: pts.length ? hh(pts[0][2]) : "", fin: pts.length ? hh(pts[pts.length - 1][2]) : ""}; };
+  function exportarTrk(t) {
+    const iso = x => new Date(x * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+    const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Pelagia" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>Pelagia ' + t.dia + '</name>\n' +
+      t.seg.filter(sg => sg.length).map(sg => '<trkseg>\n' + sg.map(q => '<trkpt lat="' + q[0] + '" lon="' + q[1] + '"><time>' + iso(q[2]) + '</time></trkpt>').join("\n") + '\n</trkseg>').join("\n") + '\n</trk>\n</gpx>\n';
+    const nombre = "pelagia-track-" + t.dia + ".gpx", f = new File([gpx], nombre, {type: "application/gpx+xml"});
+    const bajar = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+    try { if (navigator.canShare && navigator.canShare({files: [f]})) { navigator.share({files: [f], title: nombre}).catch(e => { if (e && e.name !== "AbortError") bajar(); }); return; } } catch (e) {}
+    bajar();
+  }
+  function verTrk(t) {
+    if (trkVer === t.dia) { trkVer = null; trkOtro.setLatLngs([]); pintarTrks(); return; }
+    trkVer = t.dia; const segs = t.seg.filter(sg => sg.length).map(sg => sg.map(q => [q[0], q[1]]));
+    if (t.dia === hoyISO()) trkOtro.setLatLngs([]); else trkOtro.setLatLngs(segs);
+    const b = L.latLngBounds(segs.flat()); if (b.isValid()) { cerrar(); seguir = false; mapa.fitBounds(b.pad(0.15), {maxZoom: 13}); }
+    pintarTrks();
+  }
+  function pintarTrks() {
+    const cont = $("l_trk"); if (!cont) return; cont.innerHTML = "";
+    const lista = trks.filter(t => t.seg.some(sg => sg.length)).slice().reverse();
+    if (!lista.length) { cont.innerHTML = '<p class="nota">Sin tracks todavía. Activa el GPS al salir y la ruta se irá guardando.</p>'; return; }
+    const DS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+    lista.forEach(t => { const st = trkStats(t), el = document.createElement("div"); el.className = "wp";
+      el.innerHTML = '<b></b><span class="nota"></span><div class="dat"></div><div class="acc"><button class="btn"></button><button class="btn">GPX</button><button class="btn">Borrar</button></div>';
+      el.querySelector("b").textContent = DS[new Date(t.dia + "T12:00:00").getDay()] + " " + fechaLarga(t.dia) + (t.dia === hoyISO() ? " · hoy" : "");
+      el.querySelector(".dat").textContent = st.mn.toFixed(1) + " mn · " + st.ini + "–" + st.fin + " · " + st.n + " puntos";
+      const [bV, bG, bB] = el.querySelectorAll(".acc button");
+      bV.textContent = trkVer === t.dia ? "Ocultar" : "Ver"; if (trkVer !== t.dia) bV.classList.add("prim");
+      bV.addEventListener("click", () => verTrk(t));
+      bG.addEventListener("click", () => exportarTrk(t));
+      let arm = false;
+      bB.addEventListener("click", () => { if (!arm) { arm = true; bB.textContent = "¿Seguro?"; setTimeout(() => { arm = false; bB.textContent = "Borrar"; }, 4000); return; }
+        trks = trks.filter(x => x !== t); if (trkVer === t.dia) { trkVer = null; trkOtro.setLatLngs([]); }
+        guardarTrks(); pintarTrkHoy(); pintarTrks(); toast("Track borrado"); });
+      cont.appendChild(el); });
+  }
   const capaWps = L.layerGroup().addTo(mapa);
   const barcoIcono = rot => L.divIcon({className: "", iconSize: [34, 34], iconAnchor: [17, 17],
     html: '<svg viewBox="0 0 28 28" width="34" height="34" style="transform:rotate(' + (rot || 0) + 'deg)" aria-hidden="true"><path d="M14 2 L22 24 L14 19 L6 24 Z" fill="#FF2D95" stroke="#fff" stroke-width="2"/></svg>'});
@@ -2548,7 +2609,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     pos = ll; if (velKn != null) sog = velKn; if (rumboGr != null) cog = rumboGr; ultima = {ll, t: ahora};
     if (!mapa.hasLayer(barco)) barco.addTo(mapa);
     barco.setLatLng(ll).setIcon(barcoIcono(cog || 0));
-    rastro.addLatLng(ll);
+    if (simT) rastro.addLatLng(ll);   // la simulacion dibuja pero no se guarda como track
     if (seguir) mapa.panTo(ll, {animate: false});
     actualizar(); refrescarLect();
   }
@@ -2557,6 +2618,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (!("geolocation" in navigator)) { aviso("Este teléfono no da GPS a la página. Toca el mapa y usa «+ Waypoint»."); abrir("h_ruta"); return; }
     try {
       watchId = navigator.geolocation.watchPosition(p => { aviso("");
+        anotarTrk(L.latLng(p.coords.latitude, p.coords.longitude), p.coords.accuracy);
         nuevaPos(L.latLng(p.coords.latitude, p.coords.longitude), p.coords.speed == null ? null : p.coords.speed * 1.94384,
           p.coords.heading == null || isNaN(p.coords.heading) ? null : p.coords.heading); },
         e => { if (e.code === 1) { aviso("GPS bloqueado aquí. Dentro de claude.ai el visor no da acceso al GPS: abre Pelagia desde su sitio propio, o usa «Simular viaje»."); gpsOff(); abrir("h_ruta"); }
@@ -2566,11 +2628,11 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     } catch (e) { aviso("GPS bloqueado en este visor. Usa «Simular viaje»."); abrir("h_ruta"); }
     actualizar();
   }
-  function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; if (!AJ.wake) mantenerPantalla(false); actualizar(); }
+  function gpsOff() { if (watchId != null) try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; guardarTrks(); pintarTrks(); if (!AJ.wake) mantenerPantalla(false); actualizar(); }
   function simular() {
-    if (simT) { clearInterval(simT); simT = null; $("b_sim").textContent = "Simular viaje"; actualizar(); return; }
+    if (simT) { clearInterval(simT); simT = null; $("b_sim").textContent = "Simular viaje"; pintarTrkHoy(); actualizar(); return; }
     if (!pos) nuevaPos(L.latLng(LIB.lat - 0.05, LIB.lon), 0, 180);
-    $("b_sim").textContent = "Parar simulación"; seguir = true; cerrar();
+    $("b_sim").textContent = "Parar simulación"; seguir = true; cerrar(); rastro.setLatLngs([]);
     simT = setInterval(() => {
       let br = cog == null ? 180 : cog;
       if (activo != null && wps[activo]) { const [d, b] = distRumbo(pos, L.latLng(wps[activo].lat, wps[activo].lon)); br = b; if (d < 0.2) { simular(); return; } }
@@ -2590,7 +2652,15 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   $("b_gps").addEventListener("click", () => { watchId == null ? gpsOn() : gpsOff(); cerrar(); });
   $("b_sim").addEventListener("click", simular);
   $("b_parar").addEventListener("click", () => irA(null));
-  $("b_rastro").addEventListener("click", () => rastro.setLatLngs([]));
+  { let arm = false; const b = $("b_rastro");
+    b.addEventListener("click", () => { const t = trkDe(hoyISO());
+      if (!t || !t.seg.some(sg => sg.length)) { rastro.setLatLngs([]); toast("No hay track de hoy"); return; }
+      if (!arm) { arm = true; b.textContent = "Toca otra vez para borrar"; setTimeout(() => { arm = false; b.textContent = "Borrar track de hoy"; }, 4000); return; }
+      arm = false; b.textContent = "Borrar track de hoy"; trks = trks.filter(x => x !== t); guardarTrks(); pintarTrkHoy(); pintarTrks(); toast("Track de hoy borrado"); }); }
+  $("b_wp").addEventListener("click", pintarTrks);
+  addEventListener("pagehide", () => { if (watchId != null) guardarTrks(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && watchId != null) guardarTrks(); });
+  pintarTrkHoy(); pintarTrks();
   mapa.on("contextmenu", e => { agregarWp(e.latlng); });
   $("f_gpx").addEventListener("change", ev => {
     const f = ev.target.files[0]; if (!f) return;
