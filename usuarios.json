@@ -5,5 +5,12 @@
   "v": "",
   "r": "admin",
   "activo": true
+ },
+ {
+  "u": "nickr",
+  "h": "545e01ac0d73c6152856a533cae36e88dd363dff22be7e0cff57d5842fdf7a8d",
+  "v": "2027-12-14",
+  "r": "cliente",
+  "activo": true
  }
 ]
