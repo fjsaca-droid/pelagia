@@ -1944,6 +1944,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="chips" id="aj_niv"></div>
 <label class="tg" for="aj_etqp"><span>Números en las líneas</span><input id="aj_etqp" type="checkbox"></label>
 <label class="tg" for="aj_etqpto"><span>Nombres de los puertos</span><input id="aj_etqpto" type="checkbox"></label>
+<p class="nota" style="margin:8px 0 0">Nombres de los waypoints</p><div class="chips" id="aj_etqwp"></div>
 <h3>Pantalla</h3>
 <label class="tg" for="aj_tiempo"><span>Días abiertos abajo del mapa</span><input id="aj_tiempo" type="checkbox"></label>
 <p class="nota" style="margin:8px 0 0">Modo de pantalla (también con el botón de arriba a la derecha)</p><div class="seg seg3" id="aj_modo"></div>
@@ -2043,7 +2044,7 @@ fetch("usuarios.json?r=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.j
 
 // --- ajustes (unidades, lancha, profundidades, pantalla) ---
 const NIVELES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000];
-const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, wake: false, favs: ["La Libertad"], tiempo: true, dias: false, alc: 50};
+const AJ0 = {t: "F", p: "ft", v: "kn", vel: 22, gph: 0, niv: NIVELES.slice(), etqProf: true, etqPto: true, etqWp: "zoom", wake: false, favs: ["La Libertad"], tiempo: true, dias: false, alc: 50};
 let AJ = Object.assign({}, AJ0, leer("ajustes", {}));
 const guardaAJ = () => guardar("ajustes", AJ);
 const fT = (f, d) => { if (f == null) return "sin dato"; if (d == null) d = 1;
@@ -2416,7 +2417,9 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const etiquetas = () => { const z = mapa.getZoom();
     if (z >= 8 && !PROF) cargarProf();
     (AJ.etqProf && z >= 9.5 && mapa.hasLayer(capaProf)) ? etiqProf.addTo(mapa) : etiqProf.remove();
-    (AJ.etqPto && z >= 7.5 && mapa.hasLayer(puertosPt)) ? puertosLbl.addTo(mapa) : puertosLbl.remove(); };
+    (AJ.etqPto && z >= 7.5 && mapa.hasLayer(puertosPt)) ? puertosLbl.addTo(mapa) : puertosLbl.remove();
+    // nombres de waypoints: por defecto solo al acercar (zoom 10+), para que muchos waypoints no tapen el mapa; el activo siempre se ve
+    mapa.getContainer().classList.toggle("wpn_off", AJ.etqWp === "nunca" || (AJ.etqWp !== "siempre" && z < 10)); };
   mapa.on("zoomend", etiquetas); etiquetas();
 
   // --- lectura al tocar (sin burbuja) ---
@@ -2576,7 +2579,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   }
   function pintarWps() {
     capaWps.clearLayers();
-    wps.forEach((w, i) => L.marker([w.lat, w.lon], {icon: wpIcono(activo === i)}).bindTooltip(esc(w.nombre), {permanent: true, direction: "right", offset: [12, 0]})
+    wps.forEach((w, i) => L.marker([w.lat, w.lon], {icon: wpIcono(activo === i)}).bindTooltip(esc(w.nombre), {permanent: true, direction: "right", offset: [10, 0], className: "wpn" + (activo === i ? " act" : "")})
       .on("click", ev => { L.DomEvent.stopPropagation(ev); menuWp(i); }).addTo(capaWps));
     const cont = $("l_wps"); cont.innerHTML = "";
     if (!wps.length) { cont.innerHTML = '<p class="nota">Sin waypoints todavía.</p>'; return; }
@@ -2944,6 +2947,10 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     [20, 30, 40, 50, 60, 80, 100].forEach(n => { const b = document.createElement("button"), on = (AJ.alc || 50) === n; b.textContent = n + " mn";
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
       b.addEventListener("click", () => { AJ.alc = n; guardaAJ(); pintaAjustes(); reporteDesde(); }); al.appendChild(b); });
+    const ew = $("aj_etqwp"); ew.innerHTML = "";
+    [["zoom", "Al acercar"], ["siempre", "Siempre"], ["nunca", "Nunca"]].forEach(([k, t]) => { const b = document.createElement("button"), on = (AJ.etqWp || "zoom") === k; b.textContent = t;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+      b.addEventListener("click", () => { AJ.etqWp = k; guardaAJ(); pintaAjustes(); etiquetas(); }); ew.appendChild(b); });
     const nv = $("aj_niv"); nv.innerHTML = "";
     NIVELES.forEach(ft => { const b = document.createElement("button"), on = AJ.niv.includes(ft); b.textContent = fPc(ft * 0.3048); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
       b.addEventListener("click", () => { AJ.niv = on ? AJ.niv.filter(x => x !== ft) : AJ.niv.concat(ft); guardaAJ(); pintaAjustes(); if (FCPROF) armarProf(FCPROF); else cargarProf(); }); nv.appendChild(b); });
@@ -3015,6 +3022,12 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 .leaflet-tooltip.zona{color:#FFB347;font-weight:600}
 .leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
+.leaflet-tooltip.wpn{background:transparent;border:0;box-shadow:none;padding:0 2px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
+.leaflet-tooltip.wpn::before{display:none}
+.leaflet-tooltip.wpn.act{color:#FF7AC0;font-weight:800}
+body.sol .leaflet-tooltip.wpn{background:transparent;border:0;color:#000;font-size:14px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+body.sol .leaflet-tooltip.wpn.act{color:#C2006B}
+.wpn_off .leaflet-tooltip.wpn:not(.act){display:none}
 .creditos-ctl{position:absolute;z-index:800;left:50%;bottom:62px;transform:translateX(-50%);white-space:nowrap;background:rgba(7,19,31,.88);color:#C9D7DF;font-size:11px;line-height:1.3;padding:5px 10px;border-radius:10px;transition:opacity .6s}
 .creditos-ctl a{color:#3DD6D0}.creditos-ctl.fuera{opacity:0;pointer-events:none}
 body.sol .creditos-ctl{background:#fff;color:#000}
