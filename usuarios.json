@@ -12,5 +12,12 @@
   "v": "2027-12-14",
   "r": "cliente",
   "activo": true
+ },
+ {
+  "u": "pacos",
+  "h": "cfde54f98996ab6ec00579605609560a483e73a90074c4baa1f18c77165c41b4",
+  "v": "",
+  "r": "cliente",
+  "activo": true
  }
 ]
