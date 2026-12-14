@@ -232,10 +232,10 @@ Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°19&#x27;N 
 
 Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 </pre></details>
-<p class="nota">Actualizado 2026-12-14 22:08 UTC</p>
+<p class="nota">Actualizado 2026-12-14 23:48 UTC</p>
 <h3>Imágenes para compartir</h3>
-<div class="imgs"><img src="temperatura_sv.png?v=20261214220833" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261214220833" alt="Cortes" loading="lazy">
-<img src="clorofila.png?v=20261214220833" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261214220833" alt="Temperatura regional" loading="lazy"></div>
+<div class="imgs"><img src="temperatura_sv.png?v=20261214234846" alt="Temperatura El Salvador" loading="lazy"><img src="cortes.png?v=20261214234846" alt="Cortes" loading="lazy">
+<img src="clorofila.png?v=20261214234846" alt="Clorofila" loading="lazy"><img src="temperatura.png?v=20261214234846" alt="Temperatura regional" loading="lazy"></div>
 
 </section>
 <section class="hoja" id="h_ruta" aria-label="Ruta y waypoints" role="dialog">
@@ -338,13 +338,13 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <p class="nota">Costa, esteros, marcas náuticas y fronteras marítimas: contiene información de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© colaboradores de OpenStreetMap</a> / OpenSeaMap, disponible bajo la <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Los datos derivados que usa Pelagia (costa.json, zee.json, marcas) se ofrecen bajo la misma licencia.</p>
 <p class="nota">Límites de aguas entre países: aproximados por equidistancia, no son límites oficiales. Zona de municiones: posición aproximada; confírmala en una carta náutica oficial.</p>
 <p class="nota">Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía. Mapa: Leaflet (BSD).</p>
-<p class="nota">Actualizado 2026-12-14 22:08 UTC</p>
+<p class="nota">Actualizado 2026-12-14 23:48 UTC</p>
 </section>
 </div>
 <script src="lib/leaflet.js"></script>
 <script>
 {
-const VER = "20261214220833";
+const VER = "20261214234846";
 // iPhone, abierto desde el icono de inicio: el sistema reporta la pantalla mas corta (le resta la barra de estado) y deja
 // una franja vacia abajo. Se estira la pagina entera (html, body y la app) al alto real de la pantalla.
 const altoIcono = () => {
@@ -385,7 +385,7 @@ function valor(gr, lat, lon) {
 }
 
 // --- acceso con usuario y clave ---
-let USUARIOS = [{"u": "javier", "h": "cbc2bc7a7bcf857034a09a8f4b97a4de7b7ebb37ef6af366288e27e305344ba3", "v": "", "r": "admin", "activo": true}, {"u": "nickr", "h": "545e01ac0d73c6152856a533cae36e88dd363dff22be7e0cff57d5842fdf7a8d", "v": "2027-12-14", "r": "cliente", "activo": true}];
+let USUARIOS = [{"u": "javier", "h": "cbc2bc7a7bcf857034a09a8f4b97a4de7b7ebb37ef6af366288e27e305344ba3", "v": "", "r": "admin", "activo": true}, {"u": "nickr", "h": "545e01ac0d73c6152856a533cae36e88dd363dff22be7e0cff57d5842fdf7a8d", "v": "2027-12-14", "r": "cliente", "activo": true}, {"u": "pacos", "h": "cfde54f98996ab6ec00579605609560a483e73a90074c4baa1f18c77165c41b4", "v": "", "r": "cliente", "activo": true}];
 const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const hashClave = async (u, c) => { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pelagia|" + u + "|" + c));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); };
@@ -937,12 +937,16 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     $("msg_wp").textContent = "Waypoint guardado"; }
   function menuWp(i) {
     const w = wps[i], div = document.createElement("div");
-    div.innerHTML = '<b></b><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar waypoint</button></div>';
-    div.querySelector("b").textContent = w.nombre;
+    div.innerHTML = '<input class="txt" type="text" maxlength="40" aria-label="Nombre del waypoint" enterkeyhint="done" style="width:100%;min-height:44px;font-weight:700"><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar waypoint</button></div>';
+    const inp = div.querySelector("input"); inp.value = w.nombre;
+    const renombrar = () => { const n = inp.value.trim(); if (n && n !== w.nombre) { w.nombre = n; guardarWps(); pintarWps(); toast("Nombre guardado"); } };
+    inp.addEventListener("change", renombrar);
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); renombrar(); inp.blur(); } });
     const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
     div.querySelector("div").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
     const bs = div.querySelectorAll("button"); bs[0].textContent = activo === i ? "Dejar de navegar" : "Navegar aquí";
     const pp = L.popup({closeButton: true}).setLatLng([w.lat, w.lon]).setContent(div).openOn(mapa);
+    pp.on("remove", renombrar);   // si cierra el menu sin tocar Listo, igual se guarda el nombre
     bs[0].addEventListener("click", () => { irA(activo === i ? null : i); mapa.closePopup(pp); });
     bs[1].addEventListener("click", () => { borrarWp(i); mapa.closePopup(pp); });
   }
