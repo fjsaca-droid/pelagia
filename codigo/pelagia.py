@@ -1794,6 +1794,11 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="fila"><button class="btn prim" id="b_wpaqui" style="flex:1">+ Waypoint aquí</button><button class="btn" id="b_gps">Activar GPS</button></div>
 <div class="fila" style="margin-top:0"><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar rastro</button></div>
 <p class="nota" style="margin:0">«Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ Waypoint» o «Navegar».</p>
+<h3>Ir a coordenadas</h3>
+<div class="fila" style="margin-bottom:6px"><label class="lbl" for="i_lat" style="width:84px;margin:0">Latitud</label><input id="i_lat" class="txt" type="text" style="flex:1;min-width:0" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="13 20.50 N"></div>
+<div class="fila" style="margin-top:0"><label class="lbl" for="i_lon" style="width:84px;margin:0">Longitud</label><input id="i_lon" class="txt" type="text" style="flex:1;min-width:0" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="89 45.20 W"></div>
+<div class="fila" style="margin-top:0"><button class="btn prim" id="b_coord" style="flex:1">Poner pin</button></div>
+<p class="nota" style="margin:0">Grados y minutos (13 20.50), grados, minutos y segundos (13 20 30) o decimales (13.3417). Latitud Norte y longitud Oeste si no escribes letra. Luego elige «+ WP» o «Navegar».</p>
 <h3>Waypoints</h3>
 <div id="l_wps"></div>
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
@@ -2364,6 +2369,24 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   $("lect_wp").addEventListener("click", () => { if (lectLL) { agregarWp(lectLL); toast("Waypoint guardado"); } $("lect_x").click(); });
   $("lect_ir").addEventListener("click", () => { if (!lectLL) return; agregarWp(lectLL); irA(wps.length - 1); toast("Navegando a " + wps[wps.length - 1].nombre); $("lect_x").click(); });
   $("lect_med").addEventListener("click", () => { if (lectLL) prendeRegla(lectLL); });
+  // ----- ir a coordenadas escritas (latitud y longitud por separado): pone el pin y abre la lectura (con + WP y Navegar) -----
+  const leeEje = (t, eje) => {   // "13 20.50 N", "13°20'30\"", "-89.7533", "W89 45.2" -> grados decimales
+    const tk = String(t).toUpperCase().replace(/(\d),(\d)/g, "$1.$2").match(/-?\d+(?:\.\d+)?|[NSEWO]/g) || [];
+    const n = tk.filter(x => !/^[NSEWO]$/.test(x)).map(parseFloat), h = tk.find(x => /^[NSEWO]$/.test(x)) || "";
+    if (!n.length || n.length > 3 || n.slice(1).some(x => x < 0 || x >= 60)) return null;
+    if (h && (eje === "lat" ? !"NS".includes(h) : "NS".includes(h))) return null;
+    let v = Math.abs(n[0]) + (n[1] || 0) / 60 + (n[2] || 0) / 3600;
+    if (eje === "lat") v = (h === "S" || (!h && n[0] < 0)) ? -v : v; else v = h === "E" ? v : -v;   // sin letra: Norte / Oeste
+    return Math.abs(v) <= (eje === "lat" ? 90 : 180) ? v : null;
+  };
+  const ubicarCoord = () => { const la = leeEje($("i_lat").value, "lat"), lo = leeEje($("i_lon").value, "lon");
+    if (la == null) { toast("Revisa la latitud. Ej.: 13 20.50 N"); $("i_lat").focus(); return; }
+    if (lo == null) { toast("Revisa la longitud. Ej.: 89 45.20 W"); $("i_lon").focus(); return; }
+    const ll = L.latLng(la, lo); cerrar(); mapa.setView(ll, Math.max(mapa.getZoom(), 9));
+    lectLL = ll; mira.setLatLng(ll).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); };
+  $("b_coord").addEventListener("click", ubicarCoord);
+  $("i_lat").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("i_lon").focus(); } });
+  $("i_lon").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); ubicarCoord(); } });
   $("lect_pq").addEventListener("click", () => { if (lectLL) abrePique(lectLL); });
   $("lect_sh").addEventListener("click", () => { if (!lectLL) return;
     const ll = lectLL, t0 = tSst(D, ll.lat, ll.lng), c0 = valor(D.chl, ll.lat, ll.lng);
