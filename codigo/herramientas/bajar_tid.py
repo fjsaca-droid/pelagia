@@ -36,11 +36,12 @@ pal = np.array([c for c, *_ in colores]); cls = np.array([k for _, k, *_ in colo
 d = ((rgb[:, :, None, :] - pal[None, None, :, :]) ** 2).sum(-1)
 idx = d.argmin(-1); dist = np.sqrt(d.min(-1))
 clase = np.where((alfa > 0.5) & (dist < 30), cls[idx], 255).astype(np.uint8)[::-1]   # fila 0 = sur
+tipo = np.where((alfa > 0.5) & (dist < 30), idx, 255).astype(np.uint8)[::-1]          # indice en la leyenda (tipo exacto)
 print("pixeles sin color de leyenda:", round(100 * float(((alfa > 0.5) & (dist >= 30)).mean()), 2), "%")
 for k, n in ((0, "tierra"), (1, "medida"), (2, "estimada"), (255, "sin dato")):
     print(n, round(100 * float((clase == k).mean()), 1), "%")
 lats = LAT_MIN + (np.arange(ny) + 0.5) * (LAT_MAX - LAT_MIN) / ny
 lons = LON_MIN + (np.arange(nx) + 0.5) * (LON_MAX - LON_MIN) / nx
 ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tid.npz")
-np.savez_compressed(ruta, lats=lats, lons=lons, clase=clase)
+np.savez_compressed(ruta, lats=lats, lons=lons, clase=clase, tipo=tipo, leyenda=np.array([e for _, _, e, _ in colores]))
 print("guardado", ruta, os.path.getsize(ruta), "bytes")
