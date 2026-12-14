@@ -47,6 +47,9 @@ for nombre, sel in {
     "plataforma 0-200 m": (topo < 0) & (topo > -200),
     "plataforma a menos de 30 mn": (topo < 0) & (topo > -200) & (dist < 30),
     "talud 200-2000 m": (topo <= -200) & (topo > -2000),
+    "todo el mar a menos de 70 mn": (topo < 0) & (dist < 70),
+    "talud a menos de 70 mn": (topo <= -200) & (topo > -2000) & (dist < 70),
+    "profundo a menos de 70 mn": (topo <= -2000) & (dist < 70),
     "profundo >2000 m": topo <= -2000,
     "todo el mar": topo < 0}.items():
     n = int(sel.sum()); res[nombre] = {"celdas": n, "con_multihaz_%": round(100 * float(med[sel].mean()), 1) if n else None}
@@ -72,7 +75,8 @@ print(json.dumps(res, indent=1, ensure_ascii=False))
 fig, ax = plt.subplots(figsize=(10, 8), dpi=110)
 ax.imshow(np.where(tierra, np.nan, topo), origin="lower", extent=[lo[0], lo[-1], la[0], la[-1]], cmap="Blues_r", vmin=-5000, vmax=0)
 ax.imshow(np.where(med & ~tierra, 1, np.nan), origin="lower", extent=[lo[0], lo[-1], la[0], la[-1]], cmap="autumn", alpha=0.55)
-ax.contour(lo, la, topo, levels=[-200, -1000, -2000], colors="k", linewidths=0.5)
+ax.contour(lo, la, topo, levels=[-2000, -1000, -200], colors="k", linewidths=0.5)
 ax.contour(lo, la, topo, levels=[0], colors="g", linewidths=1)
+ax.contour(lo, la, np.where(tierra, np.nan, dist), levels=[30, 70], colors="m", linewidths=1, linestyles="--")
 ax.set_title("GMRT: naranja = multihaz (~100 m); curvas 200/1000/2000 m"); fig.savefig(os.path.join(OUT, "cobertura.png"), bbox_inches="tight")
 np.savez_compressed(os.path.join(OUT, "gmrt_sv.npz"), lats=la, lons=lo, topo=topo.astype("float32"), mask=med)
