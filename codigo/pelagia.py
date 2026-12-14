@@ -2568,12 +2568,16 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     $("msg_wp").textContent = "Waypoint guardado"; }
   function menuWp(i) {
     const w = wps[i], div = document.createElement("div");
-    div.innerHTML = '<b></b><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar waypoint</button></div>';
-    div.querySelector("b").textContent = w.nombre;
+    div.innerHTML = '<input class="txt" type="text" maxlength="40" aria-label="Nombre del waypoint" enterkeyhint="done" style="width:100%;min-height:44px;font-weight:700"><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar waypoint</button></div>';
+    const inp = div.querySelector("input"); inp.value = w.nombre;
+    const renombrar = () => { const n = inp.value.trim(); if (n && n !== w.nombre) { w.nombre = n; guardarWps(); pintarWps(); toast("Nombre guardado"); } };
+    inp.addEventListener("change", renombrar);
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); renombrar(); inp.blur(); } });
     const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
     div.querySelector("div").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
     const bs = div.querySelectorAll("button"); bs[0].textContent = activo === i ? "Dejar de navegar" : "Navegar aquí";
     const pp = L.popup({closeButton: true}).setLatLng([w.lat, w.lon]).setContent(div).openOn(mapa);
+    pp.on("remove", renombrar);   // si cierra el menu sin tocar Listo, igual se guarda el nombre
     bs[0].addEventListener("click", () => { irA(activo === i ? null : i); mapa.closePopup(pp); });
     bs[1].addEventListener("click", () => { borrarWp(i); mapa.closePopup(pp); });
   }
