@@ -80,6 +80,8 @@ def bajar(src):
     """Devuelve (lats, lons, grid, fecha). Promedia los dias disponibles."""
     ultimo_error = None
     texto = None
+    if src["server"] in SIN_CONEXION:
+        raise RuntimeError(f"No se pudo bajar {src['ds']}: {src['server']} sin conexion en esta corrida")
     for intento in range(2):   # NOAA a veces tarda o falla: reintentar una vez y si no, pasar al respaldo
         for lat_desc in (False, True):
             url = url_erddap(src, lat_desc).replace("[", "%5B").replace("]", "%5D")
@@ -94,6 +96,9 @@ def bajar(src):
                 ultimo_error = e
                 break
         if texto is not None:
+            break
+        if intento == 1 and not isinstance(ultimo_error, urllib.error.HTTPError):
+            SIN_CONEXION.add(src["server"])   # dos veces sin respuesta: el resto de la corrida no lo vuelve a esperar
             break
         import time; time.sleep(15)
     if texto is None:
@@ -1164,17 +1169,22 @@ def sst_goes(ref=None, horas=14, stride=2):
     a0, a1, o0, o1 = ZONA_SST_FINA
     t0 = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=horas)).strftime("%Y-%m-%dT%H:00:00Z")
     texto, ultimo = None, None
+    if GOES[0] in SIN_CONEXION:   # el servidor ya no respondio en esta corrida: no se espera otra vez
+        raise RuntimeError(f"No se pudo bajar GOES: {GOES[0]} sin conexion en esta corrida")
     for lat_q in (f"({a0}):{stride}:({a1})", f"({a1}):{stride}:({a0})"):
         q = ",".join(f"{v}[({t0}):1:(last)][{lat_q}][({o0}):{stride}:({o1})]" for v in ("sea_surface_temperature", "quality_level"))
         url = f"{GOES[0]}/griddap/{GOES[1]}.csv?{q}".replace("[", "%5B").replace("]", "%5D")
-        for intento in range(3):
+        for intento in range(2):
             try:
-                texto = urllib.request.urlopen(url, timeout=240).read().decode(); break
+                texto = urllib.request.urlopen(url, timeout=150).read().decode(); break
             except urllib.error.HTTPError as e:
                 ultimo = e; break
             except Exception as e:
-                ultimo = e; import time; time.sleep(15 * (intento + 1))
-        if texto:
+                ultimo = e
+                if _no_conecta(e) or intento == 1:   # sin conexion o lento dos veces: no se sigue esperando (limite de 22 min)
+                    SIN_CONEXION.add(GOES[0]); break
+                import time; time.sleep(15)
+        if texto or not isinstance(ultimo, urllib.error.HTTPError):   # el otro orden de latitud solo sirve si ERDDAP lo rechazo
             break
     if not texto:
         raise RuntimeError(f"No se pudo bajar GOES: {ultimo}")
@@ -2329,14 +2339,15 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       lin.push([[lat, lon], [la2, lo2]]);
       for (const s of [0.5, -0.5]) { const b = ang + Math.PI + s; lin.push([[la2, lo2], [la2 + h * Math.sin(b), lo2 + h * Math.cos(b) / c]]); }
     } return lin; };
+  const pasoF = (g, sep) => Math.max(1, Math.round(sep / Math.abs(g.dlat || sep)));   // una flecha cada ~sep grados, sea cual sea la grilla
   const FL = {}, LINF = {};
-  LINF.viento = [L.polyline(D.viento ? flechas(D.viento, 0.32, 25, 1) : [], {color: "#000", weight: 4, opacity: 0.5, interactive: false}),
-    L.polyline(D.viento ? flechas(D.viento, 0.32, 25, 1) : [], {color: "#fff", weight: 2, interactive: false})];
+  LINF.viento = [L.polyline(D.viento ? flechas(D.viento, 0.32, 25, pasoF(D.viento, 0.5)) : [], {color: "#000", weight: 4, opacity: 0.5, interactive: false}),
+    L.polyline(D.viento ? flechas(D.viento, 0.32, 25, pasoF(D.viento, 0.5)) : [], {color: "#fff", weight: 2, interactive: false})];
   if (D.viento) FL.viento = ["Viento (mediodía)", L.layerGroup(LINF.viento)];
   LINF.corr = [L.polyline(D.corr ? flechas(D.corr, 0.2, 2, 1) : [], {color: "#000", weight: 3.5, opacity: 0.5, interactive: false}),
     L.polyline(D.corr ? flechas(D.corr, 0.2, 2, 1) : [], {color: "#FFD23F", weight: 1.8, interactive: false})];
   if (D.corr) FL.corr = ["Corrientes", L.layerGroup(LINF.corr)];
-  const pintaFlechas = X => { if (X.viento) LINF.viento.forEach(l => l.setLatLngs(flechas(X.viento, 0.32, 25, 1))); else LINF.viento.forEach(l => l.setLatLngs([]));
+  const pintaFlechas = X => { if (X.viento) LINF.viento.forEach(l => l.setLatLngs(flechas(X.viento, 0.32, 25, pasoF(X.viento, 0.5)))); else LINF.viento.forEach(l => l.setLatLngs([]));
     if (X.corr) LINF.corr.forEach(l => l.setLatLngs(flechas(X.corr, 0.2, 2, 1))); else LINF.corr.forEach(l => l.setLatLngs([])); };
   const estF = leer("flechas", {}), TF = {};
   if (!Object.keys(FL).length) $("tgs_flechas").innerHTML = '<p class="nota">Viento y corrientes todavía no están disponibles en este reporte.</p>';
