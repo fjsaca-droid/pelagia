@@ -2566,20 +2566,35 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   function irA(i) { activo = i; guardarWps(); pintarWps(); actualizar(); }
   function agregarWp(ll) { wps.push({nombre: "WP " + (wps.length + 1), lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5)}); guardarWps(); pintarWps();
     $("msg_wp").textContent = "Waypoint guardado"; }
+  const ICO = {
+    nav: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z" fill="currentColor"/></svg>',
+    parar: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>',
+    editar: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    borrar: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'};
   function menuWp(i) {
-    const w = wps[i], div = document.createElement("div");
-    div.innerHTML = '<input class="txt" type="text" maxlength="40" aria-label="Nombre del waypoint" enterkeyhint="done" style="width:100%;min-height:44px;font-weight:700"><div class="nota" style="margin:4px 0 8px"></div><div class="fila" style="margin:0"><button class="btn prim"></button><button class="btn">Borrar waypoint</button></div>';
-    const inp = div.querySelector("input"); inp.value = w.nombre;
-    const renombrar = () => { const n = inp.value.trim(); if (n && n !== w.nombre) { w.nombre = n; guardarWps(); pintarWps(); toast("Nombre guardado"); } };
-    inp.addEventListener("change", renombrar);
-    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); renombrar(); inp.blur(); } });
+    const w = wps[i], div = document.createElement("div"); div.className = "wpm";
+    div.innerHTML = '<b></b><input class="txt" type="text" maxlength="40" aria-label="Nombre del waypoint" enterkeyhint="done" hidden><div class="nota"></div>' +
+      '<div class="wpb"><button class="prim"></button><button aria-label="Cambiar nombre">' + ICO.editar + '</button><button aria-label="Borrar waypoint">' + ICO.borrar + '</button></div>';
+    const nom = div.querySelector("b"), inp = div.querySelector("input"); nom.textContent = w.nombre;
     const dr = pos ? distRumbo(pos, L.latLng(w.lat, w.lon)) : null;
-    div.querySelector("div").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
-    const bs = div.querySelectorAll("button"); bs[0].textContent = activo === i ? "Dejar de navegar" : "Navegar aquí";
-    const pp = L.popup({closeButton: true}).setLatLng([w.lat, w.lon]).setContent(div).openOn(mapa);
-    pp.on("remove", renombrar);   // si cierra el menu sin tocar Listo, igual se guarda el nombre
-    bs[0].addEventListener("click", () => { irA(activo === i ? null : i); mapa.closePopup(pp); });
-    bs[1].addEventListener("click", () => { borrarWp(i); mapa.closePopup(pp); });
+    div.querySelector(".nota").textContent = gm(w.lat, "lat") + " " + gm(w.lon, "lon") + (dr ? " · " + dr[0].toFixed(1) + " mn · " + dr[1].toFixed(0) + "°" : "");
+    const [bN, bE, bB] = div.querySelectorAll(".wpb button");
+    bN.innerHTML = activo === i ? ICO.parar : ICO.nav; bN.setAttribute("aria-label", activo === i ? "Dejar de navegar" : "Navegar aquí");
+    const pp = L.popup({closeButton: true, className: "wpmp"}).setLatLng([w.lat, w.lon]).setContent(div).openOn(mapa);
+    let editando = false;
+    const renombrar = () => { if (!editando) return; editando = false; const n = inp.value.trim();
+      if (n && n !== w.nombre) { w.nombre = n; guardarWps(); pintarWps(); toast("Nombre guardado"); }
+      nom.textContent = w.nombre; inp.hidden = true; nom.hidden = false; bE.classList.remove("on"); };
+    bE.addEventListener("click", () => { if (editando) { renombrar(); return; }
+      editando = true; inp.value = w.nombre; nom.hidden = true; inp.hidden = false; bE.classList.add("on"); inp.focus(); inp.select(); });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); renombrar(); } });
+    inp.addEventListener("blur", () => setTimeout(renombrar, 150));
+    pp.on("remove", renombrar);   // si cierra el menu escribiendo, igual se guarda el nombre
+    bN.addEventListener("click", () => { irA(activo === i ? null : i); mapa.closePopup(pp); });
+    let arm = false;
+    bB.addEventListener("click", () => { if (!arm) { arm = true; bB.classList.add("arm"); bB.setAttribute("aria-label", "Toca otra vez para borrar"); toast("Toca otra vez para borrar");
+        setTimeout(() => { arm = false; bB.classList.remove("arm"); bB.setAttribute("aria-label", "Borrar waypoint"); }, 3000); return; }
+      editando = false; borrarWp(i); mapa.closePopup(pp); });
   }
   function pintarWps() {
     capaWps.clearLayers();
@@ -3028,6 +3043,15 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
 .leaflet-tooltip.wpn{background:transparent;border:0;box-shadow:none;padding:0 2px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 .leaflet-tooltip.wpn::before{display:none}
+.wpm b{display:block;font-size:16px;margin-right:18px;word-break:break-word}
+.wpm input{width:100%;min-height:40px;font-weight:700;margin-right:18px}
+.wpm .nota{margin:4px 0 8px;font-variant-numeric:tabular-nums}
+.wpb{display:flex;gap:8px}
+.wpb button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.wpb button.prim{background:var(--acc);color:#07131F;border:0}
+.wpb button.on{border-color:var(--acc);color:var(--acc)}
+.wpb button.arm{background:#C0392B;border-color:#C0392B;color:#fff}
+body.sol .wpb button.prim{color:#fff}
 .leaflet-tooltip.wpn.act{color:#FF7AC0;font-weight:800}
 body.sol .leaflet-tooltip.wpn{background:transparent;border:0;color:#000;font-size:14px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
 body.sol .leaflet-tooltip.wpn.act{color:#C2006B}
