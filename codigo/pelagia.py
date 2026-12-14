@@ -1457,6 +1457,24 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
         datos["ia"] = ia[1]
     mar = mar or {}
     fechas = dict(fechas or {})
+    # si el servidor de viento/olas (PacIOOS) no respondio, conserva los de la corrida anterior del mismo dia
+    if "viento" not in mar or "olas" not in mar:
+        try:
+            meta = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT18:00:00Z")
+            d_ant = json.load(open(os.path.join(carpeta, "datos.json"), encoding="utf-8"))
+            c_ant = json.load(open(os.path.join(carpeta, "capas.json"), encoding="utf-8"))
+            f_ant = c_ant.get("fechas", {})
+            if "viento" not in mar and "viento" in d_ant and f_ant.get("viento") == meta:
+                datos["viento"] = d_ant["viento"]; fechas["viento"] = f_ant["viento"]
+                print("  aviso: viento de la corrida anterior (mismo dia)")
+            if "olas" not in mar and "olas" in d_ant and f_ant.get("olas") == meta \
+                    and "olas" in c_ant.get("imagenes", {}) and os.path.exists(os.path.join(carpeta, "capa_olas.png")):
+                for k in ("olas", "olas_dir", "olas_per"):
+                    if k in d_ant: datos[k] = d_ant[k]
+                capas_img["olas"] = c_ant["imagenes"]["olas"]; fechas["olas"] = f_ant["olas"]
+                print("  aviso: olas de la corrida anterior (mismo dia)")
+        except Exception as e:
+            print("  aviso: sin viento/olas anteriores:", e)
     if "olas" in mar:
         ol, oo, hg, dr, per, t = mar["olas"]
         _png_capa(rell(hg), os.path.join(carpeta, "capa_olas.png"), "YlGnBu", 0, 12, color_nan="#1c232b")
