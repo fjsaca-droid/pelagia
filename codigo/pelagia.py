@@ -1814,7 +1814,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="cfila"><span class="cnom">Lat</span><input id="cla_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="13" aria-label="Lat grados"><span class="cu">°</span><input id="cla_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="20" aria-label="Lat minutos"><span class="cu">'</span><input id="cla_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="30" aria-label="Lat segundos"><span class="cu">"</span><button class="btn chem" id="cla_h" aria-label="Cambiar hemisferio">N</button></div>
 <div class="cfila"><span class="cnom">Lon</span><input id="clo_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="89" aria-label="Lon grados"><span class="cu">°</span><input id="clo_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="45" aria-label="Lon minutos"><span class="cu">'</span><input id="clo_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="12" aria-label="Lon segundos"><span class="cu">"</span><button class="btn chem" id="clo_h" aria-label="Cambiar hemisferio">W</button></div>
 <div class="fila" style="margin-top:4px"><button class="btn prim" id="b_coord" style="flex:1">Poner pin</button></div>
-<p class="nota" style="margin:0">Grados, minutos y segundos. Si tu GPS da minutos con decimales (20.50), ponlos en minutos y deja segundos vacío. Toca N/W para cambiar a S/E. Luego elige «+ WP» o «Navegar».</p>
+<p class="nota" style="margin:0">Grados, minutos y segundos: al poner 2 cifras pasa sola a la siguiente casilla. Si tu GPS da minutos con decimales (20.50), escribe el punto y sigue; deja segundos vacío. Toca N/W para cambiar a S/E. Luego elige «+ WP» o «Navegar».</p>
 <h3>Waypoints</h3>
 <div id="l_wps"></div>
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
@@ -2403,8 +2403,13 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   $("cla_h").addEventListener("click", e => { e.target.textContent = e.target.textContent === "N" ? "S" : "N"; });
   $("clo_h").addEventListener("click", e => { e.target.textContent = e.target.textContent === "W" ? "E" : "W"; });
   CC.forEach((id, i) => { const el = $(id);
-    el.addEventListener("input", () => { if (id.endsWith("_g") && /^\d{2}$/.test(el.value)) $(CC[i + 1]).focus(); });   // grados: 2 cifras y pasa a minutos
-    el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); i < CC.length - 1 ? $(CC[i + 1]).focus() : ubicarCoord(); } }); });
+    el.addEventListener("input", () => {
+      // punto al inicio de minutos/segundos: era el decimal de la casilla anterior (13.3417 o 20.50): vuelve a ella
+      if (!id.endsWith("_g") && /^[.,]/.test(el.value)) { const pr = $(CC[i - 1]); pr.value += "." + el.value.slice(1).replace(/[.,]/g, ""); el.value = ""; pr.focus(); return; }
+      if (/^\d{2}$/.test(el.value) && i < CC.length - 1) $(CC[i + 1]).focus(); });   // 2 cifras: pasa a la siguiente casilla
+    el.addEventListener("keydown", e => { if (e.key !== "Enter") return; e.preventDefault();
+      const sig = i + (id.endsWith("_m") && /[.,]/.test(el.value) ? 2 : 1);   // minutos con decimales: no hay segundos, salta al otro eje
+      sig < CC.length ? $(CC[sig]).focus() : ubicarCoord(); }); });
   $("clo_s").setAttribute("enterkeyhint", "go");
   $("lect_pq").addEventListener("click", () => { if (lectLL) abrePique(lectLL); });
   $("lect_sh").addEventListener("click", () => { if (!lectLL) return;
