@@ -65,6 +65,7 @@ body.sol #t_pill{background:#fff;color:#000;border-color:#000}
 body.rojo #app{filter:grayscale(1) brightness(.8) contrast(1.1)}
 body.rojo::after{content:"";position:fixed;inset:0;background:#ff1a00;mix-blend-mode:multiply;pointer-events:none;z-index:99999}
 .tour{font-size:16px;line-height:1.5}.tour .ico{font-size:40px;line-height:1;margin:4px 0 10px}
+.pqbtn{font-size:22px;line-height:1}.pqbtn.on{background:#FFE600!important;border-color:#000!important}
 .pq{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #000;font-size:13px;line-height:18px;text-align:center}
 .pql{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;display:flex;gap:8px;align-items:center}.pql span{flex:1}
 .pql button{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;cursor:pointer}
@@ -242,8 +243,9 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <div class="asa"><h2>Ruta</h2><button data-cierra aria-label="Cerrar">×</button></div>
 <div id="aviso"></div>
 <div class="fila"><button class="btn prim" id="b_wpaqui" style="flex:1">+ Waypoint aquí</button><button class="btn" id="b_gps">Activar GPS</button></div>
+<div class="fila" style="margin-top:0"><button class="btn prim" id="b_shpos" style="flex:1">Compartir mi posición</button></div>
 <div class="fila" style="margin-top:0"><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar track de hoy</button></div>
-<p class="nota" style="margin:0">«Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ Waypoint» o «Navegar».</p>
+<p class="nota" style="margin:0">«Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ Waypoint», «Navegar» o «Compartir».</p>
 <h3>Ir a coordenadas</h3>
 <style>.cfila{display:flex;align-items:center;gap:4px;margin:6px 0}.cnom{width:40px;font-size:14px;opacity:.8}.cc{flex:1;min-width:0;text-align:center;padding-left:4px;padding-right:4px}.cu{font-size:18px;opacity:.8;width:10px}.chem{min-width:44px;padding:0 8px}</style>
 <div class="cfila"><span class="cnom">Lat</span><input id="cla_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="13" aria-label="Lat grados"><span class="cu">°</span><input id="cla_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="20" aria-label="Lat minutos"><span class="cu">'</span><input id="cla_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="30" aria-label="Lat segundos"><span class="cu">"</span><button class="btn chem" id="cla_h" aria-label="Cambiar hemisferio">N</button></div>
@@ -258,12 +260,12 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <p class="nota" style="margin:0">Con el GPS encendido, tu ruta se guarda sola en este teléfono: un track por día (se guardan los últimos 30). Con la pantalla apagada o en otra app el teléfono no le da GPS a la página, así que ese tramo queda sin línea. «GPX» lo exporta para el plotter, Navionics o Google Earth.</p>
 <div id="l_trk"></div>
 <h3>Mis piques</h3>
-<p class="nota" style="margin:0">Anota cada pique (especie, hora y punto). Se guardan en este teléfono con la temperatura, el color del agua y la profundidad de ese momento. Con el tiempo sirven para afinar las zonas IA a tu manera de pescar.</p>
+<p class="nota" style="margin:0">Anota cada pique con el botón 🎣 del mapa (usa tu posición del GPS y la última especie que anotaste) o tocando un punto del mapa. Toca ✎ para cambiar especie, resultado o nota. Se guardan en este teléfono con la temperatura, el color del agua y la profundidad de ese momento. Con el tiempo sirven para afinar las zonas IA a tu manera de pescar.</p>
 <div class="fila"><button class="btn prim" id="b_pqaqui" style="flex:1">Registrar pique aquí</button><button class="btn" id="b_pqcsv">Copiar lista</button></div>
 <div id="l_pq"></div>
 </section>
 <section class="hoja" id="h_pique" aria-label="Registrar pique" role="dialog">
-<div class="asa"><h2>Registrar pique</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<div class="asa"><h2 id="pq_tit">Registrar pique</h2><button data-cierra aria-label="Cerrar">×</button></div>
 <p class="nota" id="pq_donde" style="margin:0"></p>
 <h3>Especie</h3>
 <div class="chips" id="pq_esp"></div>
@@ -271,7 +273,7 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <div class="chips" id="pq_res"></div>
 <label class="tg" for="pq_nota"><span>Nota (opcional)</span></label>
 <input id="pq_nota" class="txt" type="text" maxlength="80" placeholder="Ej. 2 picudos en el corte, carnada viva" style="width:100%">
-<div class="fila"><button class="btn prim" id="b_pqok" style="flex:1">Guardar pique</button></div>
+<div class="fila"><button class="btn prim" id="b_pqok" style="flex:1">Guardar pique</button><button class="btn" id="b_pqdel" hidden>Borrar</button></div>
 </section>
 <section class="hoja" id="h_tour" aria-label="Guía rápida" role="dialog">
 <div class="asa"><h2 id="tour_t"></h2><button data-cierra aria-label="Cerrar">×</button></div>
@@ -487,7 +489,7 @@ const iniciaCred = () => { if (credIni) return; credIni = true; setTimeout(quita
   mapa.once("dragstart click", quitaCred); $("mapa").addEventListener("wheel", quitaCred, {once: true, passive: true}); };
 // boton "Acerca de" (fuentes y creditos)
 const info = L.control({position: "bottomleft"});
-info.onAdd = () => { const b = L.DomUtil.create("button", "infobtn"); b.type = "button"; b.setAttribute("aria-label", "Ajustes");
+info.onAdd = () => { const b = L.DomUtil.create("button", "infobtn ajbtn"); b.type = "button"; b.setAttribute("aria-label", "Ajustes");
   b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>';
   L.DomEvent.disableClickPropagation(b); b.addEventListener("click", () => abrir("h_aj")); return b; };
 info.addTo(mapa);
@@ -734,8 +736,9 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     puertosLbl.addLayer(L.marker([p.lat, p.lon], {interactive: false, icon: L.divIcon({className: "pto", iconSize: null, html: esc(p.nombre)})})); });
   sobre.puertos = ["Puertos", puertosPt, true];
   // ----- mis piques: bitacora de pesca en el telefono -----
-  const PQ_ESP = ["Marlín", "Pez vela", "Dorado", "Atún", "Wahoo", "Pargo", "Otro"], PQ_RES = ["Sacado", "Soltado", "Se fue"];
-  let piques = leer("piques", []), pqLL = null, pqEsp = leer("pq_ult", "Dorado"), pqRes = "Sacado";
+  const PQ_ESP = ["Marlín", "Vela", "Dorado", "YFT", "Wahoo"], PQ_RES = ["Sacado", "Soltado", "Se fue"];
+  let piques = leer("piques", []), pqLL = null, pqEsp = leer("pq_ult", "Marlín"), pqRes = "Sacado", pqEdit = null, pqEditEsp = null;
+  if (!PQ_ESP.includes(pqEsp)) pqEsp = PQ_ESP[0];
   const capaPq = L.layerGroup();
   sobre.piques = ["Mis piques", capaPq, true];
   const fechaHora = iso => { const d = new Date(iso); return ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()] + " " + d.getDate() + " " +
@@ -744,13 +747,14 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   function pintaPiques() {
     capaPq.clearLayers();
     piques.forEach(q => L.marker([q.lat, q.lon], {icon: L.divIcon({className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: '<div class="pq">🐟</div>'})})
-      .bindTooltip(esc(pqTxt(q)), {direction: "top", offset: [0, -10]}).addTo(capaPq));
+      .bindTooltip(esc(pqTxt(q)), {direction: "top", offset: [0, -10]}).on("click", () => abrePique(L.latLng(q.lat, q.lon), q)).addTo(capaPq));
     const l = $("l_pq"); l.innerHTML = "";
     if (!piques.length) { l.innerHTML = '<p class="nota">Todavía no hay piques anotados.</p>'; return; }
     piques.slice().reverse().forEach(q => { const r = document.createElement("div"); r.className = "pql";
-      r.innerHTML = "<span></span><button aria-label='Ver en el mapa'>◎</button><button aria-label='Borrar pique'>×</button>";
+      r.innerHTML = "<span></span><button aria-label='Editar pique'>✎</button><button aria-label='Ver en el mapa'>◎</button><button aria-label='Borrar pique'>×</button>";
       r.querySelector("span").textContent = pqTxt(q);
-      const [bv, bb] = r.querySelectorAll("button");
+      const [be, bv, bb] = r.querySelectorAll("button");
+      be.addEventListener("click", () => abrePique(L.latLng(q.lat, q.lon), q));
       bv.addEventListener("click", () => { cerrar(); mapa.setView([q.lat, q.lon], Math.max(mapa.getZoom(), 10)); });
       bb.addEventListener("click", () => { piques = piques.filter(x => x !== q); guardar("piques", piques); pintaPiques(); });
       l.appendChild(r); });
@@ -758,17 +762,46 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   const chipsPq = (id, ops, get, set) => { const c = $(id); c.innerHTML = "";
     ops.forEach(o => { const b = document.createElement("button"); b.textContent = o; b.classList.toggle("on", get() === o); b.setAttribute("aria-pressed", get() === o);
       b.addEventListener("click", () => { set(o); chipsPq(id, ops, get, set); }); c.appendChild(b); }); };
-  function abrePique(ll) { pqLL = ll; pqRes = "Sacado"; $("pq_nota").value = "";
-    $("pq_donde").textContent = gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + fechaHora(new Date().toISOString());
-    chipsPq("pq_esp", PQ_ESP, () => pqEsp, v => pqEsp = v); chipsPq("pq_res", PQ_RES, () => pqRes, v => pqRes = v);
+  // q: pique ya guardado (editar); sin q: pique nuevo con la ultima especie anotada
+  function abrePique(ll, q, donde) { pqLL = ll; pqEdit = q || null;
+    const esp = q ? q.esp : pqEsp;
+    let espSel = esp; const opsEsp = PQ_ESP.includes(esp) ? PQ_ESP : PQ_ESP.concat([esp]);   // piques viejos con otra especie
+    pqRes = q ? q.res : "Sacado"; $("pq_nota").value = q ? (q.nota || "") : "";
+    $("pq_tit").textContent = q ? "Editar pique" : "Registrar pique"; $("b_pqok").textContent = q ? "Guardar cambios" : "Guardar pique";
+    $("b_pqdel").hidden = !q;
+    $("pq_donde").textContent = gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + fechaHora(q ? q.t : new Date().toISOString()) + (donde ? " · " + donde : "");
+    chipsPq("pq_esp", opsEsp, () => espSel, v => { espSel = v; if (!pqEdit) pqEsp = v; else pqEditEsp = v; });
+    pqEditEsp = q ? esp : null;
+    chipsPq("pq_res", PQ_RES, () => pqRes, v => pqRes = v);
     abrir("h_pique"); }
+  $("b_pqdel").addEventListener("click", () => { const b = $("b_pqdel"); if (!pqEdit) return;
+    if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "¿Seguro?"; setTimeout(() => { b.dataset.arm = ""; b.textContent = "Borrar"; }, 4000); return; }
+    b.dataset.arm = ""; b.textContent = "Borrar"; piques = piques.filter(x => x !== pqEdit); pqEdit = null;
+    guardar("piques", piques); pintaPiques(); cerrar(); toast("Pique borrado"); });
   $("b_pqok").addEventListener("click", () => { if (!pqLL) return; const ll = pqLL;
+    if (pqEdit) { const q = pqEdit; q.esp = pqEditEsp || q.esp; q.res = pqRes; q.nota = $("pq_nota").value.trim().slice(0, 80);
+      pqEdit = null; guardar("piques", piques); pintaPiques(); cerrar(); toast("Pique editado: " + q.esp); return; }
     let pf = valor(D.prof_fina, ll.lat, ll.lng); if (pf == null) pf = valor(D.prof, ll.lat, ll.lng);
     const tt = tSst(D0.sst ? Object.assign({}, D, {sst: D0.sst, sst_fino: D0.sst_fino}) : D, ll.lat, ll.lng), cc = valor(D0.chl || D.chl, ll.lat, ll.lng);
     piques.push({t: new Date().toISOString(), lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5), esp: pqEsp, res: pqRes, nota: $("pq_nota").value.trim().slice(0, 80),
       temp: tt == null ? null : +tt.toFixed(1), chl: cc == null ? null : +cc.toFixed(3), prof: pf && pf > 0 ? Math.round(pf) : null});
     guardar("piques", piques); guardar("pq_ult", pqEsp); pintaPiques(); cerrar(); $("lect_x").click(); toast("Pique guardado: " + pqEsp); });
-  $("b_pqaqui").addEventListener("click", () => abrePique(pos || mapa.getCenter()));
+  // pique rapido: GPS si esta activo; si no, una lectura del GPS; si no hay, el centro del mapa
+  function piqueRapido() {
+    if (pos && ultima && watchId != null && Date.now() - ultima.t < 120000) { abrePique(pos, null, "tu posición (GPS)"); return; }
+    const centro = mapa.getCenter(); abrePique(centro, null, "buscando GPS…");
+    if (!("geolocation" in navigator)) { $("pq_donde").textContent = $("pq_donde").textContent.replace("buscando GPS…", "centro del mapa (sin GPS)"); return; }
+    navigator.geolocation.getCurrentPosition(p => { if (pqLL !== centro || pqEdit) return;
+        const ll = L.latLng(p.coords.latitude, p.coords.longitude); pqLL = ll;
+        $("pq_donde").textContent = gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + " · " + fechaHora(new Date().toISOString()) + " · tu posición (GPS ±" + Math.round(p.coords.accuracy) + " m)"; },
+      () => { if (pqLL === centro) $("pq_donde").textContent = $("pq_donde").textContent.replace("buscando GPS…", "centro del mapa (sin GPS)"); },
+      {enableHighAccuracy: true, maximumAge: 30000, timeout: 15000});
+  }
+  $("b_pqaqui").addEventListener("click", piqueRapido);
+  const btnPq = L.control({position: "bottomleft"});
+  btnPq.onAdd = () => { const b = L.DomUtil.create("button", "infobtn pqbtn"); b.type = "button"; b.setAttribute("aria-label", "Registrar pique"); b.textContent = "🎣";
+    L.DomEvent.disableClickPropagation(b); b.addEventListener("click", piqueRapido); return b; };
+  btnPq.addTo(mapa);
   $("b_pqcsv").addEventListener("click", () => {
     const csv = "fecha,lat,lon,especie,resultado,temp_F,clorofila,prof_m,nota\n" + piques.map(q => [q.t, q.lat, q.lon, q.esp, q.res, q.temp ?? "", q.chl ?? "", q.prof ?? "", '"' + (q.nota || "").replace(/"/g, "'") + '"'].join(",")).join("\n");
     navigator.clipboard.writeText(csv).then(() => toast("Lista copiada"), () => toast("No se pudo copiar")); });
@@ -856,10 +889,17 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   $("lect_pq").addEventListener("click", () => { if (lectLL) abrePique(lectLL); });
   $("lect_sh").addEventListener("click", () => { if (!lectLL) return;
     const ll = lectLL, t0 = tSst(D, ll.lat, ll.lng), c0 = valor(D.chl, ll.lat, ll.lng);
-    const tx = "Punto de pesca (Pelagia): " + gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + (t0 != null ? " · " + fT(t0) : "") + (c0 != null ? " · " + clase(c0) : "") +
-      "\nhttps://maps.google.com/?q=" + ll.lat.toFixed(5) + "," + ll.lng.toFixed(5);
-    if (navigator.share) navigator.share({text: tx}).catch(() => {});
-    else window.open("https://wa.me/?text=" + encodeURIComponent(tx), "_blank", "noopener"); });
+    const tx = "Punto de pesca (Pelagia)\n" + coordTx(ll) + (t0 != null ? "\nAgua: " + fT(t0) : "") + (c0 != null ? " · " + clase(c0) : "") + "\n" + mapsUrl(ll);
+    compartirTx(tx, "Punto de pesca"); });
+  // ----- compartir: hoja del telefono; si no hay, copia al portapapeles; si tampoco, WhatsApp -----
+  function coordTx(ll) { return gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + "\n(" + ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5) + ")"; }
+  function mapsUrl(ll) { return "https://maps.google.com/?q=" + ll.lat.toFixed(5) + "," + ll.lng.toFixed(5); }
+  function compartirTx(tx, titulo) {
+    const porWa = () => window.open("https://wa.me/?text=" + encodeURIComponent(tx), "_blank", "noopener");
+    const copiar = () => { try { navigator.clipboard.writeText(tx).then(() => toast("Copiado: pégalo en WhatsApp o mensaje"), porWa); } catch (e) { porWa(); } };
+    if (navigator.share) { navigator.share({title: titulo, text: tx}).catch(e => { if (!e || e.name !== "AbortError") copiar(); }); return true; }
+    copiar(); return true;
+  }
 
   // --- GPS y navegación ---
   let wps = leer("wps", []), activo = leer("activo", null), pos = null, ultima = null, sog = null, cog = null, seguir = true, watchId = null, simT = null, wake = null;
@@ -1052,6 +1092,31 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     if (!borraArm) { borraArm = true; b.textContent = "Toca otra vez para borrar " + wps.length; setTimeout(() => { borraArm = false; b.textContent = "Borrar todos"; }, 4000); return; }
     borraArm = false; b.textContent = "Borrar todos"; wps = []; activo = null; guardarWps(); pintarWps(); actualizar(); toast("Waypoints borrados"); });
   $("b_gps").addEventListener("click", () => { watchId == null ? gpsOn() : gpsOff(); cerrar(); });
+  // ----- compartir mi posicion: usa la del GPS si es reciente; si no, pide una lectura y luego comparte -----
+  let posLista = null;   // lectura pedida solo para compartir: {ll, t, prec}
+  const hhmm = t => { const f = new Date(t); return String(f.getHours()).padStart(2, "0") + ":" + String(f.getMinutes()).padStart(2, "0"); };
+  function txMiPos(ll, t, prec) {
+    const t0 = tSst(D0.sst ? Object.assign({}, D, {sst: D0.sst, sst_fino: D0.sst_fino}) : D, ll.lat, ll.lng);
+    const mov = (watchId != null && sog != null && sog >= 0.5) ? "\nRumbo " + Math.round(cog || 0) + "° · " + sog.toFixed(1) + " kn" : "";
+    return "Mi posición (Pelagia) " + hhmm(t) + "\n" + coordTx(ll) + (prec ? " ±" + Math.round(prec) + " m" : "") + mov +
+      (t0 != null ? "\nAgua: " + fT(t0) : "") + "\n" + mapsUrl(ll);
+  }
+  $("b_shpos").addEventListener("click", () => { const b = $("b_shpos");
+    if (simT) { toast("Estás en simulación: activa el GPS para compartir tu posición real"); return; }
+    if (pos && ultima && Date.now() - ultima.t < 120000 && watchId != null) { compartirTx(txMiPos(pos, ultima.t), "Mi posición"); return; }
+    if (posLista && Date.now() - posLista.t < 120000) { compartirTx(txMiPos(posLista.ll, posLista.t, posLista.prec), "Mi posición"); posLista = null; b.textContent = "Compartir mi posición"; return; }
+    if (!("geolocation" in navigator)) { toast("Este teléfono no da GPS a la página"); return; }
+    b.textContent = "Buscando GPS…"; b.disabled = true;
+    navigator.geolocation.getCurrentPosition(p => {
+      const ll = L.latLng(p.coords.latitude, p.coords.longitude); b.disabled = false;
+      posLista = {ll, t: Date.now(), prec: p.coords.accuracy};
+      // el telefono solo deja abrir "compartir" justo despues de un toque: se pide un segundo toque
+      b.textContent = "Enviar mi posición (±" + Math.round(p.coords.accuracy) + " m)";
+      toast("Posición lista: toca «Enviar mi posición»"); },
+      e => { b.disabled = false; b.textContent = "Compartir mi posición";
+        toast(e.code === 1 ? "GPS bloqueado: dale permiso de ubicación a Pelagia" : "No se pudo leer el GPS; intenta otra vez"); },
+      {enableHighAccuracy: true, maximumAge: 30000, timeout: 20000});
+  });
   $("b_sim").addEventListener("click", simular);
   $("b_parar").addEventListener("click", () => irA(null));
   { let arm = false; const b = $("b_rastro");
@@ -1376,7 +1441,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       .then(() => { m.textContent = "Listo"; location.reload(); }).catch(() => { m.textContent = "Sin señal: se queda el reporte guardado."; }); });
   window.addEventListener("online", estadoOff); window.addEventListener("offline", estadoOff);
   const abreAj = () => { pintaAjustes(); estadoOff(); };
-  document.querySelector(".infobtn").addEventListener("click", abreAj); $("b_aj2").addEventListener("click", abreAj);
+  document.querySelector(".ajbtn").addEventListener("click", abreAj); $("b_aj2").addEventListener("click", abreAj);
   pintaP(); pintaAjustes(); estadoOff(); actualizar();
   $("b_tour").addEventListener("click", () => { cerrar(); setTimeout(() => window.__tour(), 250); });
   // aviso "listo sin señal": una vez por reporte, cuando el telefono ya guardo los datos
