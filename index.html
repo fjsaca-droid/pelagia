@@ -65,7 +65,7 @@ body.sol #t_pill{background:#fff;color:#000;border-color:#000}
 body.rojo #app{filter:grayscale(1) brightness(.8) contrast(1.1)}
 body.rojo::after{content:"";position:fixed;inset:0;background:#ff1a00;mix-blend-mode:multiply;pointer-events:none;z-index:99999}
 .tour{font-size:16px;line-height:1.5}.tour .ico{font-size:40px;line-height:1;margin:4px 0 10px}
-.pqbtn{font-size:22px;line-height:1}.pqbtn.on{background:#FFE600!important;border-color:#000!important}
+.pqbtn{font-size:22px;line-height:1}.infobtn.pqbtn{margin:0 10px 8px 0!important}.pqbtn.on{background:#FFE600!important;border-color:#000!important}
 .pq{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #000;font-size:13px;line-height:18px;text-align:center}
 .pql{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;display:flex;gap:8px;align-items:center}.pql span{flex:1}
 .pql button{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;cursor:pointer}
@@ -801,7 +801,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       () => { if (pqLL === centro) $("pq_donde").textContent = $("pq_donde").textContent.replace("buscando GPS…", "centro del mapa (sin GPS)"); },
       {enableHighAccuracy: true, maximumAge: 30000, timeout: 15000});
   }
-  const btnPq = L.control({position: "bottomleft"});
+  const btnPq = L.control({position: "bottomright"});
   btnPq.onAdd = () => { const b = L.DomUtil.create("button", "infobtn pqbtn"); b.type = "button"; b.setAttribute("aria-label", "Registrar pique"); b.textContent = "🎣";
     L.DomEvent.disableClickPropagation(b); b.addEventListener("click", piqueRapido); return b; };
   btnPq.addTo(mapa);
