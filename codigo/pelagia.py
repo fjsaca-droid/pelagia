@@ -683,10 +683,16 @@ def pasos_temp(fmin, fmax):
     return list(np.arange(fmin, fmax + paso / 2, paso))
 
 
-def _mas_fino(grid, f):
-    """Interpola la grilla f veces mas fina (bilineal) para que los bordes de las franjas salgan suaves."""
+def _mas_fino(grid, f, celdas=False):
+    """Interpola la grilla f veces mas fina (bilineal) para que los bordes de las franjas salgan suaves.
+    celdas=False: (n-1)*f+1 puntos de centro a centro (para graficar con sus coordenadas).
+    celdas=True: n*f pixeles que llenan las celdas de borde a borde, para las capas PNG que el mapa
+    estira entre _limites (asi cada pixel queda exactamente sobre su lugar)."""
     ny, nx = grid.shape
-    yi = np.linspace(0, ny - 1, (ny - 1) * f + 1); xi = np.linspace(0, nx - 1, (nx - 1) * f + 1)
+    if celdas:
+        yi = np.clip((np.arange(ny * f) + 0.5) / f - 0.5, 0, ny - 1); xi = np.clip((np.arange(nx * f) + 0.5) / f - 0.5, 0, nx - 1)
+    else:
+        yi = np.linspace(0, ny - 1, (ny - 1) * f + 1); xi = np.linspace(0, nx - 1, (nx - 1) * f + 1)
     i0 = np.clip(np.floor(yi).astype(int), 0, ny - 2); j0 = np.clip(np.floor(xi).astype(int), 0, nx - 2)
     dy = (yi - i0)[:, None]; dx = (xi - j0)[None, :]
     a = grid[np.ix_(i0, j0)]; b = grid[np.ix_(i0 + 1, j0)]; c = grid[np.ix_(i0, j0 + 1)]; d = grid[np.ix_(i0 + 1, j0 + 1)]
@@ -702,9 +708,9 @@ def _png_capa(grid, archivo, cmap, vmin=None, vmax=None, norm=None, color_nan="#
     c = plt.get_cmap(cmap)
     nrm = norm or colors.Normalize(vmin=vmin, vmax=vmax)
     if fino > 1:
-        grid = _mas_fino(grid, fino)
-        if nubes is not None: nubes = np.repeat(np.repeat(nubes, fino, 0), fino, 1)[:grid.shape[0], :grid.shape[1]]
-        if relleno is not None: relleno = np.repeat(np.repeat(relleno, fino, 0), fino, 1)[:grid.shape[0], :grid.shape[1]]
+        grid = _mas_fino(grid, fino, celdas=True)   # n*fino pixeles: cada celda ocupa exactamente fino x fino
+        if nubes is not None: nubes = np.repeat(np.repeat(nubes, fino, 0), fino, 1)
+        if relleno is not None: relleno = np.repeat(np.repeat(relleno, fino, 0), fino, 1)
     if pasos is not None:   # franjas: un color fijo por cada escalon
         nb = len(pasos) - 1
         c = colors.ListedColormap([plt.get_cmap(cmap)((k + 0.5) / nb) for k in range(nb)])
@@ -1707,7 +1713,7 @@ button,label.btn{font:inherit}
 body.sol .chip{background:#fff}
 .chip img{height:20px;width:auto;display:block;margin:1px 0 3px}.chip .logo-c{display:none}body.sol .chip .logo-o{display:none}body.sol .chip .logo-c{display:block}.chip small{color:var(--mute);font-size:12px;white-space:nowrap}
 .chip{max-width:30vw}
-.solbtn{position:absolute;z-index:500;top:calc(36px + var(--st));box-sizing:border-box;height:44px;right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 12px;cursor:pointer}
+.solbtn{position:absolute;z-index:500;top:calc(36px + var(--st));box-sizing:border-box;height:44px;right:10px;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);font-weight:700;padding:0 10px;cursor:pointer;display:flex;align-items:center;justify-content:center}.solbtn svg{width:24px;height:24px}
 body.sol .solbtn{background:#000;color:#fff}
 #leyenda{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:calc(36px + var(--st));box-sizing:border-box;height:44px;display:flex;flex-direction:column;justify-content:center;background:rgba(7,19,31,.88);border-radius:10px;padding:4px 15px;width:min(160px,38vw);font-size:12px;pointer-events:auto;cursor:pointer;touch-action:none}
 body.sol #leyenda{background:#fff;border:1px solid #888}
@@ -1752,7 +1758,7 @@ body.sol #t_dias button.on{background:#000;color:#fff}
 </style>
 <div id="mapa" role="application" aria-label="Mapa de temperatura del mar"></div>
 <button class="chip" id="b_chip" aria-label="Pelagia — abrir reporte"><img class="logo-o" src="logo-blanco.png" alt="Pelagia"><img class="logo-c" src="logo-oscuro.png" alt=""><small id="chip_f">__TITULO__</small></button>
-<button class="solbtn" id="b_sol" aria-pressed="false">Sol</button>
+<button class="solbtn ajbtn" id="b_aj" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
 <div id="marco_lbl" aria-live="polite" hidden></div>
 <div id="leyenda" role="button" aria-label="Cambiar capa: desliza o toca"><div class="nom"></div><div class="barra"></div><div class="ext"><span></span><span class="paso"></span><span></span></div></div>
 
@@ -1973,7 +1979,7 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <p class="nota" style="margin:8px 0 0">Nombres de los waypoints</p><div class="chips" id="aj_etqwp"></div>
 <h3>Pantalla</h3>
 <label class="tg" for="aj_tiempo"><span>Días abiertos abajo del mapa</span><input id="aj_tiempo" type="checkbox"></label>
-<p class="nota" style="margin:8px 0 0">Modo de pantalla (también con el botón de arriba a la derecha)</p><div class="seg seg3" id="aj_modo"></div>
+<p class="nota" style="margin:8px 0 0">Modo de pantalla: Noche, Sol (alto contraste, a pleno sol) o Rojo (de noche, no encandila)</p><div class="seg seg3" id="aj_modo"></div>
 <label class="tg" for="aj_wake"><span>Mantener la pantalla encendida</span><input id="aj_wake" type="checkbox"></label>
 <p class="nota">Con el GPS activo la pantalla ya se queda encendida; esto la deja encendida siempre que Pelagia esté abierta.</p>
 <h3>Datos y sin señal</h3>
@@ -2090,13 +2096,12 @@ const viaje = d => { const h = d / AJ.vel; return "≈ " + fTiempo(h) + (AJ.gph 
 const MODOS = ["noche", "sol", "rojo"], MODON = {noche: "Noche", sol: "Sol", rojo: "Rojo"};
 let modo = leer("modo", leer("sol", false) ? "sol" : "noche"); if (!MODOS.includes(modo)) modo = "noche";
 const ponerModo = m => { modo = m; document.body.classList.toggle("sol", m === "sol"); document.body.classList.toggle("rojo", m === "rojo");
-  const sig = MODOS[(MODOS.indexOf(m) + 1) % 3]; $("b_sol").textContent = MODON[sig]; $("b_sol").setAttribute("aria-label", "Modo de pantalla: " + MODON[m] + ". Cambiar a " + MODON[sig]);
   guardar("modo", m); guardar("sol", m === "sol");
   const s = $("aj_modo"); if (s) s.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.m === m); b.setAttribute("aria-pressed", b.dataset.m === m); }); };
 const ponerSol = on => ponerModo(on ? "sol" : "noche");
 MODOS.forEach(m => { const b = document.createElement("button"); b.dataset.m = m; b.textContent = MODON[m]; b.addEventListener("click", () => ponerModo(m)); $("aj_modo").appendChild(b); });
 ponerModo(modo);
-$("b_sol").addEventListener("click", () => ponerModo(MODOS[(MODOS.indexOf(modo) + 1) % 3]));
+$("b_aj").addEventListener("click", () => abrir("h_aj"));
 
 // --- hojas deslizables ---
 const velo = $("velo");
@@ -2146,13 +2151,8 @@ let credIni = false;
 const iniciaCred = () => { if (credIni) return; credIni = true; setTimeout(quitaCred, 5000);
   mapa.once("dragstart click", quitaCred); $("mapa").addEventListener("wheel", quitaCred, {once: true, passive: true}); };
 // boton "Acerca de" (fuentes y creditos)
-const info = L.control({position: "bottomleft"});
-info.onAdd = () => { const b = L.DomUtil.create("button", "infobtn ajbtn"); b.type = "button"; b.setAttribute("aria-label", "Ajustes");
-  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>';
-  L.DomEvent.disableClickPropagation(b); b.addEventListener("click", () => abrir("h_aj")); return b; };
-info.addTo(mapa);
 cred.addTo(mapa);
-const escalaMN = L.control({position: "bottomright"});
+const escalaMN = L.control({position: "bottomleft"});
 escalaMN.onAdd = () => { const d = L.DomUtil.create("div", "escala-mn"); d.innerHTML = "<span></span>"; return d; };
 escalaMN.addTo(mapa);
 const pintaEscala = () => { const el = document.querySelector(".escala-mn"); if (!el) return;
@@ -2394,10 +2394,11 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     puertosLbl.addLayer(L.marker([p.lat, p.lon], {interactive: false, icon: L.divIcon({className: "pto", iconSize: null, html: esc(p.nombre)})})); });
   sobre.puertos = ["Puertos", puertosPt, true];
   // ----- mis piques: bitacora de pesca en el telefono -----
-  const PQ_ESP = ["Marlín", "Vela", "Dorado", "YFT", "Wahoo"], PQ_RES = ["Sacado", "Liberado", "Se fue"];
+  const PQ_ESP = ["Marlín", "Vela", "Dorado", "YFT", "Wahoo"], PQ_RES = ["Sacado", "Liberado", "Perdido"];
   let piques = leer("piques", []), pqLL = null, pqEsp = leer("pq_ult", "Marlín"), pqRes = "Sacado", pqEdit = null, pqEditEsp = null;
   if (!PQ_ESP.includes(pqEsp)) pqEsp = PQ_ESP[0];
-  if (piques.some(q => q.res === "Soltado")) { piques.forEach(q => { if (q.res === "Soltado") q.res = "Liberado"; }); guardar("piques", piques); }
+  { const VIEJO = {"Soltado": "Liberado", "Se fue": "Perdido"};   // nombres anteriores del resultado
+    if (piques.some(q => VIEJO[q.res])) { piques.forEach(q => { if (VIEJO[q.res]) q.res = VIEJO[q.res]; }); guardar("piques", piques); } }
   const capaPq = L.layerGroup();
   sobre.piques = ["Mis piques", capaPq, true];
   const fechaHora = iso => { const d = new Date(iso); return ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()] + " " + d.getDate() + " " +
@@ -3171,7 +3172,7 @@ body.sol .leaflet-tooltip.wpn.act{color:#C2006B}
 body.sol .creditos-ctl{background:#fff;color:#000}
 .infobtn{width:44px;height:44px;margin:0 0 6px 10px!important;border-radius:50%;border:1px solid var(--line);background:rgba(7,19,31,.88);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}.infobtn svg{width:22px;height:22px}
 body.sol .infobtn{background:#fff;color:#000;border-color:#000}
-.escala-mn{text-align:center;border:2px solid #000;border-top:0;background:rgba(255,255,255,.85);color:#000;font-size:12px;font-weight:600;padding:0 4px;height:18px;line-height:16px;margin:0 10px 6px 0!important;box-sizing:border-box;white-space:nowrap}
+.escala-mn{text-align:center;border:2px solid #000;border-top:0;background:rgba(255,255,255,.85);color:#000;font-size:12px;font-weight:600;padding:0 4px;height:18px;line-height:16px;margin:0 0 6px 10px!important;box-sizing:border-box;white-space:nowrap}
 .prof{color:#0b1b14;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff;transform:translate(-50%,-50%)}
 .pto{color:#fff;font-size:12px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000;transform:translate(8px,-50%)}
 body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}
