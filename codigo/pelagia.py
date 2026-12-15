@@ -2391,9 +2391,10 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     puertosLbl.addLayer(L.marker([p.lat, p.lon], {interactive: false, icon: L.divIcon({className: "pto", iconSize: null, html: esc(p.nombre)})})); });
   sobre.puertos = ["Puertos", puertosPt, true];
   // ----- mis piques: bitacora de pesca en el telefono -----
-  const PQ_ESP = ["Marlín", "Vela", "Dorado", "YFT", "Wahoo"], PQ_RES = ["Sacado", "Soltado", "Se fue"];
+  const PQ_ESP = ["Marlín", "Vela", "Dorado", "YFT", "Wahoo"], PQ_RES = ["Sacado", "Liberado", "Se fue"];
   let piques = leer("piques", []), pqLL = null, pqEsp = leer("pq_ult", "Marlín"), pqRes = "Sacado", pqEdit = null, pqEditEsp = null;
   if (!PQ_ESP.includes(pqEsp)) pqEsp = PQ_ESP[0];
+  if (piques.some(q => q.res === "Soltado")) { piques.forEach(q => { if (q.res === "Soltado") q.res = "Liberado"; }); guardar("piques", piques); }
   const capaPq = L.layerGroup();
   sobre.piques = ["Mis piques", capaPq, true];
   const fechaHora = iso => { const d = new Date(iso); return ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()] + " " + d.getDate() + " " +
@@ -2954,17 +2955,19 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     } else {
       const X = await cargaM(m); if (marcoAct !== i) return;
       const goesHoy = !m.img.goes && !!ORIG.goes && m.fecha === diaGoes;
-      ["sst", "goes", "chl", "olas", "alt"].forEach(k => { const im = m.img[k]; paresDe(k).forEach(par => par.forEach((c, j) => {
+      // GOES solo existe para el dia de hoy: los otros dias la capa GOES muestra la temperatura de ese dia (satelite o pronostico)
+      const goesSst = !m.img.goes && !goesHoy && !!m.img.sst;
+      ["sst", "goes", "chl", "olas", "alt"].forEach(k => { const im = m.img[k] || (k === "goes" && goesSst ? m.img.sst : null); paresDe(k).forEach(par => par.forEach((c, j) => {
         if (k === "goes" && goesHoy) { const o = ORIG.goes[j]; if (o) { c.setUrl(o.url); c.setBounds(L.latLngBounds(o.lim)); } else c.setUrl(VACIO); }
         else if (im && j === 0) { c.setUrl(im.archivo + "?v=" + VER); c.setBounds(L.latLngBounds(im.limites)); } else c.setUrl(VACIO); })); });
       if (base.real) base.real.setUrl(m.tipo === "pronostico" ? VACIO : gibsUrl(m.fecha));
-      CLAVES.forEach(k => D[k] = X[k] || null); if (goesHoy) D.goes = D0.goes;
+      CLAVES.forEach(k => D[k] = X[k] || null); if (goesHoy) D.goes = D0.goes; else if (goesSst && !D.goes) D.goes = X.sst || null;
       Object.entries(IAO).forEach(([k, o]) => { const im = m.img["ia_" + k]; if (im) { o.setUrl(im.archivo + "?v=" + VER); o.setBounds(L.latLngBounds(im.limites)); } else o.setUrl(VACIO); });
       capaCortes.clearLayers(); if (X.cortes) capaCortes.addData(X.cortes); C.cortes = X.cortes || {type: "FeatureCollection", features: []};
       C.marcoTxt = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + (m.tipo === "pronostico" ? " (pronóstico: temperatura del modelo ajustada al satélite, viento, olas y corrientes)" : " (satélite)");
       capaCortesColor.clearLayers(); if (X.cortes_color) capaCortesColor.addData(X.cortes_color);
       armarRem(X.alt_lineas, X.remolinos); C.remolinosAct = X.remolinos || [];
-      const falta = (["sst", "goes", "chl", "olas", "alt"].includes(actual) && !m.img[actual] && !(actual === "goes" && goesHoy)) || (actual === "real" && m.tipo === "pronostico");
+      const falta = (["sst", "goes", "chl", "olas", "alt"].includes(actual) && !m.img[actual] && !(actual === "goes" && (goesHoy || goesSst))) || (actual === "real" && m.tipo === "pronostico");
       lbl.textContent = diaSem(m.fecha) + " " + fechaCorta(m.fecha) + " · " + (m.tipo === "pronostico" ? "pronóstico (modelo)" : "satélite") + (falta ? " · sin " + NOMB[actual] : "");
       lbl.classList.toggle("pron", m.tipo === "pronostico"); lbl.hidden = false;
     }
