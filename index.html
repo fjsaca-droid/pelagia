@@ -695,7 +695,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   armarRem(C.alt_lineas, C.remolinos);
   if ((C.remolinos || []).length || (C.alt_lineas && C.alt_lineas.features.length)) sobre.remolinos = ["Remolinos (altimetría)", capaRem, false];
   sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fill: false, interactive: false})
-      .bindTooltip(esc(z.nombre) + (/munici|ammunition/i.test(z.nombre) ? " (aprox.)" : ""), {permanent: true, direction: "center", className: "zona"}))), true];
+      .bindTooltip(esc(z.nombre), {permanent: true, direction: "center", className: "zona"}))), true];
   sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
       .bindTooltip(esc(p.nombre), {permanent: true, direction: "bottom", offset: [0, 6], className: "punto"}))), true];
   sobre.marcas = ["Marcas náuticas (OpenSeaMap)", L.layerGroup(C.marcas.map(m => L.circleMarker([m.lat, m.lon], {radius: 5, color: "#000", weight: 1, fillColor: m.color, fillOpacity: 1, interactive: false}))), false];
