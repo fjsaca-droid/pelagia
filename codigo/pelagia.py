@@ -1535,7 +1535,7 @@ def generar_interactivo(carpeta, sst_t, sst_n, chl_t, bati, grad, fmin, fmax, re
     capas_img = {"sst": dict(archivo="capa_sst.png", limites=_limites(la, lo))}
     if sst_fina_ is not None:
         lf, of, sf, rf = sst_fina_
-        _png_capa(rell(a_f(sf)), os.path.join(carpeta, "capa_sst_fino.png"), CMAP_T, fmin, fmax, relleno=rf, fino=2)
+        _png_capa(rell(a_f(sf)), os.path.join(carpeta, "capa_sst_fino.png"), CMAP_T, fmin, fmax, relleno=rf, fino=4)   # 4x: bordes nitidos al hacer zoom
         capas_img["sst"]["archivo2"] = "capa_sst_fino.png"; capas_img["sst"]["limites2"] = _limites(lf, of)
     datos = {"sst": _grilla_json(la, lo, a_f(sst), 1), "chl": _grilla_json(la2, lo2, chl, 2)}
     if sst_fina_ is not None:
@@ -2325,7 +2325,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   function armarProf(fc) {
     if (!fc) return; FCPROF = fc; capaProf.clearLayers(); etiqProf.clearLayers();
     const quiere = f => AJ.niv.includes(pies(f.properties.m));
-    L.geoJSON(fc, {filter: quiere, style: f => ({color: "#000", weight: f.properties.m >= 1000 ? 1 : 0.8, opacity: 0.7})})
+    L.geoJSON(fc, {filter: quiere, style: f => ({color: "#000", weight: f.properties.m >= 300 ? 1.4 : 1, opacity: 0.85})})
       .bindTooltip(l => fP(l.feature.properties.m), {sticky: true}).addTo(capaProf);
     fc.features.forEach(f => { const c = f.geometry.coordinates; if (c.length < 25 || !quiere(f)) return;
       for (const k of [Math.floor(c.length / 3), Math.floor(2 * c.length / 3)])
@@ -3275,14 +3275,6 @@ def main():
         print("  zonas IA listas")
     except Exception as e:
         print("  aviso: sin zonas IA:", e)
-    marcos = []
-    if not es_demo and "--sin-tiempo" not in sys.argv:
-        try:
-            mm = (sst_nubes[0], sst_nubes[1], ~np.isnan(sst_nubes[2])) if sst_nubes else (la, lo, ~np.isnan(sst))
-            marcos = generar_linea_tiempo(carpeta, f_sst, fmin, fmax, mm, sst_hoy=(la, lo, sst), bati=bati)
-        except Exception as e:
-            print("  aviso: sin linea de tiempo:", e)
-    print("  generando mapas ...")
     bati_sv = (bati_fina if (not es_demo and bati_fina is not None) else bati)
     # El Salvador: grilla fina de 2 km (si hay), suavizada 3x, con su propia escala de color
     sv = (la, lo, sst_f, None)
@@ -3296,8 +3288,18 @@ def main():
                   gf, sst_fz[3][np.ix_(ii, jj)] & ~np.isnan(gf))
         except Exception as e:
             print("  aviso: El Salvador sin grilla fina:", e)
-    esc = escala_sv(sv[0], sv[1], sv[2]) or (fmin, fmax)
-    print(f"  escala El Salvador: {esc[0]} a {esc[1]} °F")
+    # escala de El Salvador: la usan las imagenes de El Salvador y todas las capas de temperatura del mapa
+    # (fuera del recuadro los colores se saturan); temperatura.png y cortes.png siguen con la regional
+    esc = escala_sv(sv[0], sv[1], sv[2]) or escala_sv(la, lo, sst_f) or (fmin, fmax)
+    print(f"  escala El Salvador (mapa e imagenes): {esc[0]} a {esc[1]} °F")
+    marcos = []
+    if not es_demo and "--sin-tiempo" not in sys.argv:
+        try:
+            mm = (sst_nubes[0], sst_nubes[1], ~np.isnan(sst_nubes[2])) if sst_nubes else (la, lo, ~np.isnan(sst))
+            marcos = generar_linea_tiempo(carpeta, f_sst, esc[0], esc[1], mm, sst_hoy=(la, lo, sst), bati=bati)
+        except Exception as e:
+            print("  aviso: sin linea de tiempo:", e)
+    print("  generando mapas ...")
     mapa(sv[0], sv[1], sv[2], f"El Salvador · temperatura (°F) · {f_sst} · {fuente_sst}",
          os.path.join(carpeta, "temperatura_sv.png"), CMAP_T, "°F", bati=bati_sv, zoom=ZOOM_SV, vmin=esc[0], vmax=esc[1],
          cortes_fc=cortes_fc, estimado=sv[3])
@@ -3334,7 +3336,7 @@ def main():
     hora = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     generar_interactivo(carpeta, (la, lo, sst),
                         (sst_nubes[0], sst_nubes[1], sst_nubes[2]) if (sst_nubes and fuente_sst.startswith("pase")) else None,
-                        (la2, lo2, chl), bati, grad, fmin, fmax, reporte, f_sst, hora, fuente_sst,
+                        (la2, lo2, chl), bati, grad, esc[0], esc[1], reporte, f_sst, hora, fuente_sst,
                         bati_fina=None if es_demo else bati_fina, cortes_fc=cortes_fc,
                         fechas={"sst": f_sst, "chl": f_chl}, mar=mar, relleno=relleno, marcos=marcos, cortes_chl=cortes_chl, ia=ia, alt=alt_out, sst_fina_=sst_fz, goes_=goes_)
     if "--estaticos" in sys.argv and bati is not None:
