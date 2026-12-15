@@ -111,8 +111,8 @@ body.sol #lect .lacc button:first-child{color:#fff}
 #inst b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
 #inst #i_wp{font-size:18px}
 body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
-#barra{display:grid;grid-template-columns:repeat(4,1fr)}
-#barra button{min-height:58px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#barra{display:grid;grid-template-columns:repeat(5,1fr)}
+#barra button{min-height:58px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);font-size:12px;white-space:nowrap;letter-spacing:-.2px;padding:0 2px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #barra button:last-child{border-right:0}
 #barra button.on{color:var(--acc)}
 #barra svg{width:24px;height:24px}
@@ -129,6 +129,7 @@ body.sol #inst b{font-size:30px}body.sol #inst #i_wp{font-size:20px}
 <button id="b_capas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>Capas</button>
 <button id="b_centrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span id="t_centrar">Mi posición</span></button>
 <button id="b_wp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><path d="M12 7v6M9 10h6"/></svg>Ruta</button>
+<button id="b_bita"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5"/><path d="M9 7h7M9 11h5"/></svg>Bitácora</button>
 <button id="b_mas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Reporte</button>
 </nav>
 </div>
@@ -214,11 +215,13 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <div class="seg" id="seg_enc" style="grid-template-columns:repeat(3,1fr)"></div>
 <label class="tg" for="r_op"><span>Transparencia de la capa de encima</span><input id="r_op" type="range" min="15" max="90" value="50" style="width:45%"></label>
 <h3>Más capas</h3><div id="tgs"></div></details>
-<div class="fila"><button class="btn" id="b_aj2" style="flex:1">Ajustes (puerto, unidades, lancha…) ›</button></div>
 </section>
 <section class="hoja" id="h_rep" aria-label="Reporte y waypoints" role="dialog">
 <div class="asa"><h2>Reporte del 2026-12-13</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<h3 id="t_puerto" style="margin-top:4px">Puerto de salida</h3>
 <div class="chips" id="fav_rap" style="margin:6px 0"></div>
+<div class="fila" style="margin-top:0"><select id="sel_puerto" class="sel" aria-label="Puerto de salida"></select><button class="btn" id="b_fav" aria-pressed="false">☆ Favorito</button></div>
+<p class="nota" style="margin:0">Distancias, rumbos y el reporte se miden desde aquí (o desde tu posición con el GPS activo).</p>
 <h3 id="t_donde" style="margin-top:4px">¿Dónde pescar hoy?</h3>
 <div class="chips" id="donde_esp"></div>
 <div id="donde" class="desde" hidden></div>
@@ -242,10 +245,9 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <section class="hoja" id="h_ruta" aria-label="Ruta y waypoints" role="dialog">
 <div class="asa"><h2>Ruta</h2><button data-cierra aria-label="Cerrar">×</button></div>
 <div id="aviso"></div>
-<div class="fila"><button class="btn prim" id="b_wpaqui" style="flex:1">+ Waypoint aquí</button><button class="btn" id="b_gps">Activar GPS</button></div>
-<div class="fila" style="margin-top:0"><button class="btn prim" id="b_shpos" style="flex:1">Compartir mi posición</button></div>
-<div class="fila" style="margin-top:0"><button class="btn" id="b_parar">Dejar de navegar</button><button class="btn" id="b_rastro">Borrar track de hoy</button></div>
-<p class="nota" style="margin:0">«Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ Waypoint», «Navegar» o «Compartir».</p>
+<div class="fila"><button class="btn prim" id="b_shpos" style="flex:1">Compartir mi posición</button><button class="btn" id="b_wpaqui">+ Waypoint aquí</button></div>
+<div class="fila" style="margin-top:0"><button class="btn" id="b_parar" style="flex:1">Dejar de navegar</button><button class="btn" id="b_gps" hidden>Apagar GPS</button></div>
+<p class="nota" style="margin:0">El GPS se enciende con «Mi posición». «Waypoint aquí» usa tu posición (o el centro del mapa). También puedes tocar un punto del mapa y elegir «+ WP», «Navegar» o «Compartir».</p>
 <h3>Ir a coordenadas</h3>
 <style>.cfila{display:flex;align-items:center;gap:4px;margin:6px 0}.cnom{width:40px;font-size:14px;opacity:.8}.cc{flex:1;min-width:0;text-align:center;padding-left:4px;padding-right:4px}.cu{font-size:18px;opacity:.8;width:10px}.chem{min-width:44px;padding:0 8px}</style>
 <div class="cfila"><span class="cnom">Lat</span><input id="cla_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="13" aria-label="Lat grados"><span class="cu">°</span><input id="cla_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="20" aria-label="Lat minutos"><span class="cu">'</span><input id="cla_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="30" aria-label="Lat segundos"><span class="cu">"</span><button class="btn chem" id="cla_h" aria-label="Cambiar hemisferio">N</button></div>
@@ -256,13 +258,17 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <div id="l_wps"></div>
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
 <button class="btn" id="b_copiagpx">Copiar GPX</button><button class="btn" id="b_wpborra">Borrar todos</button><span id="msg_wp" class="nota"></span></div>
+</section>
+<section class="hoja" id="h_bita" aria-label="Bitácora" role="dialog">
+<div class="asa"><h2>Bitácora</h2><button data-cierra aria-label="Cerrar">×</button></div>
+<h3 style="margin-top:4px">Mis piques</h3>
+<p class="nota" style="margin:0">Anota cada pique con el botón 🎣 del mapa (usa tu posición del GPS y la última especie que anotaste) o tocando un punto del mapa. Toca ✎ para cambiar especie, resultado o nota. Se guardan en este teléfono con la temperatura, el color del agua y la profundidad de ese momento. Con el tiempo sirven para afinar las zonas IA a tu manera de pescar.</p>
+<div id="l_pq"></div>
+<div class="fila"><button class="btn" id="b_pqcsv">Copiar lista</button></div>
 <h3>Tracks</h3>
 <p class="nota" style="margin:0">Con el GPS encendido, tu ruta se guarda sola en este teléfono: un track por día (se guardan los últimos 30). Con la pantalla apagada o en otra app el teléfono no le da GPS a la página, así que ese tramo queda sin línea. «GPX» lo exporta para el plotter, Navionics o Google Earth.</p>
 <div id="l_trk"></div>
-<h3>Mis piques</h3>
-<p class="nota" style="margin:0">Anota cada pique con el botón 🎣 del mapa (usa tu posición del GPS y la última especie que anotaste) o tocando un punto del mapa. Toca ✎ para cambiar especie, resultado o nota. Se guardan en este teléfono con la temperatura, el color del agua y la profundidad de ese momento. Con el tiempo sirven para afinar las zonas IA a tu manera de pescar.</p>
-<div class="fila"><button class="btn prim" id="b_pqaqui" style="flex:1">Registrar pique aquí</button><button class="btn" id="b_pqcsv">Copiar lista</button></div>
-<div id="l_pq"></div>
+<div class="fila"><button class="btn" id="b_rastro">Borrar track de hoy</button></div>
 </section>
 <section class="hoja" id="h_pique" aria-label="Registrar pique" role="dialog">
 <div class="asa"><h2 id="pq_tit">Registrar pique</h2><button data-cierra aria-label="Cerrar">×</button></div>
@@ -295,21 +301,15 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 </section>
 <section class="hoja" id="h_aj" aria-label="Ajustes" role="dialog">
 <div class="asa"><h2>Ajustes</h2><button data-cierra aria-label="Cerrar">×</button></div>
-<h3 style="margin-top:4px">Sin señal</h3>
-<div class="desde" id="aj_off">Revisando…</div>
-<div class="fila"><button class="btn prim" id="b_actualizar">Actualizar ahora</button><span class="nota" id="msg_act"></span></div>
-<h3 id="t_puerto">Puerto de salida</h3>
-<p class="nota" style="margin:0">Distancias, rumbos y el reporte se miden desde aquí (o desde tu posición con el GPS activo).</p>
-<div class="fila"><select id="sel_puerto" class="sel" aria-label="Puerto de salida"></select><button class="btn" id="b_fav" aria-pressed="false">☆ Favorito</button></div>
-<h3>Unidades</h3>
-<p class="nota" style="margin:0">Temperatura</p><div class="seg seg3" id="u_t"></div>
-<p class="nota" style="margin:0">Profundidad</p><div class="seg seg3" id="u_p"></div>
-<p class="nota" style="margin:0">Velocidad</p><div class="seg seg3" id="u_v"></div>
-<h3>Mi lancha</h3>
+<h3 style="margin-top:4px">Mi lancha</h3>
 <label class="tg" for="aj_vel"><span>Velocidad de crucero</span><span><input id="aj_vel" class="num" type="number" inputmode="decimal" min="1" max="150" step="1"> <span id="aj_velu">nudos</span></span></label>
 <label class="tg" for="aj_gph"><span>Consumo</span><span><input id="aj_gph" class="num" type="number" inputmode="decimal" min="0" max="500" step="1" placeholder="0"> gal/h</span></label>
 <p class="nota" style="margin:8px 0 0">Distancia máxima para las zonas recomendadas</p><div class="chips" id="aj_alc"></div>
 <p class="nota">El reporte y la lectura al tocar el mapa usan esto para darte tiempo de llegada y, si pones el consumo, los galones de ida y vuelta.</p>
+<h3>Unidades</h3>
+<p class="nota" style="margin:0">Temperatura</p><div class="seg seg3" id="u_t"></div>
+<p class="nota" style="margin:0">Profundidad</p><div class="seg seg3" id="u_p"></div>
+<p class="nota" style="margin:0">Velocidad</p><div class="seg seg3" id="u_v"></div>
 <h3>Profundidades</h3>
 <p class="nota" style="margin:0 0 6px">Líneas que se dibujan (toca para quitar o poner):</p>
 <div class="chips" id="aj_niv"></div>
@@ -321,13 +321,13 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <p class="nota" style="margin:8px 0 0">Modo de pantalla (también con el botón de arriba a la derecha)</p><div class="seg seg3" id="aj_modo"></div>
 <label class="tg" for="aj_wake"><span>Mantener la pantalla encendida</span><input id="aj_wake" type="checkbox"></label>
 <p class="nota">Con el GPS activo la pantalla ya se queda encendida; esto la deja encendida siempre que Pelagia esté abierta.</p>
-<h3>Pruebas y guía</h3>
+<h3>Datos y sin señal</h3>
+<div class="desde" id="aj_off">Revisando…</div>
+<div class="fila"><button class="btn prim" id="b_actualizar">Actualizar ahora</button><span class="nota" id="msg_act"></span></div>
+<h3>Ayuda</h3>
 <div class="fila"><button class="btn" id="b_sim">Simular viaje</button><button class="btn" id="b_tour">Ver guía rápida</button></div>
 <p class="nota" style="margin:0">«Simular viaje» mueve la lancha sola hacia el waypoint activo para probar la navegación en tierra.</p>
-<h3>Restablecer</h3>
-<p class="nota" style="margin:0">Vuelve a los ajustes de fábrica. Tus waypoints no se borran.</p>
-<div class="fila"><button class="btn" id="b_reset">Restablecer ajustes</button></div>
-<h3>Sesión</h3>
+<h3>Cuenta</h3>
 <div class="fila"><span id="aj_sesion" class="nota" style="flex:1;align-self:center"></span><button class="btn" id="b_salir">Cerrar sesión</button></div>
 <div class="fila"><button class="btn prim" id="b_admin" hidden style="flex:1">Administrar usuarios ›</button></div>
 <h3>Términos de uso</h3>
@@ -341,6 +341,9 @@ Rango de temperatura en la zona: 83.6 a 89.2 °F (28.6 a 31.8 °C)
 <p class="nota">Límites de aguas entre países: aproximados por equidistancia, no son límites oficiales. Zona de municiones: posición aproximada; confírmala en una carta náutica oficial.</p>
 <p class="nota">Zonas probables (IA): modelo de hábitat de Pelagia con las preferencias conocidas de cada especie; es una guía, no una garantía. Mapa: Leaflet (BSD).</p>
 <p class="nota">Actualizado 2026-12-15 00:55 UTC</p>
+<h3>Restablecer</h3>
+<p class="nota" style="margin:0">Vuelve a los ajustes de fábrica. Tus waypoints no se borran.</p>
+<div class="fila"><button class="btn" id="b_reset">Restablecer ajustes</button></div>
 </section>
 </div>
 <script src="lib/leaflet.js"></script>
@@ -453,7 +456,7 @@ $("b_capas").addEventListener("click", () => abrir("h_capas"));
 // guia rapida (3 pantallas) despues de aceptar los terminos; tambien en Ajustes
 const TOUR = [["👆", "Toca el mapa", "Toca cualquier punto y te da temperatura, color del agua, profundidad y la distancia desde tu puerto. Desde ahí guardas un waypoint, navegas, mides, anotas un pique o lo compartes."],
   ["↔️", "Cambia de capa deslizando", "Desliza (o toca) la barra de colores de arriba para pasar entre temperatura, clorofila, color real y fondo. En «Capas» está todo lo demás: flechas de viento y corriente, zonas IA y tus combinaciones."],
-  ["📅", "Días y ¿Dónde pescar?", "El botón de días, abajo del mapa, te deja ver 4 días atrás y 5 de pronóstico. El pez (abajo a la derecha) te da las 3 mejores zonas por especie, con tiempo y combustible, y te lleva con un toque."]];
+  ["📅", "Días, Reporte y Bitácora", "El botón de días, abajo del mapa, te deja ver 4 días atrás y 5 de pronóstico. «Reporte» te da las 3 mejores zonas por especie, con tiempo y combustible. 🎣 anota un pique en tu posición y en «Bitácora» están tus piques y tracks."]];
 let tourI = 0;
 const pintaTour = () => { const [ico, ti, tx] = TOUR[tourI]; $("tour_t").textContent = ti;
   $("tour_c").innerHTML = '<div class="ico" aria-hidden="true"></div><p></p>'; $("tour_c").querySelector(".ico").textContent = ico; $("tour_c").querySelector("p").textContent = tx;
@@ -461,7 +464,6 @@ const pintaTour = () => { const [ico, ti, tx] = TOUR[tourI]; $("tour_t").textCon
 window.__tour = () => { tourI = 0; pintaTour(); abrir("h_tour"); };
 $("b_tour_ok").addEventListener("click", () => { if (tourI < TOUR.length - 1) { tourI++; pintaTour(); } else { guardar("tour", 1); cerrar(); } });
 $("b_tour_s").addEventListener("click", () => { guardar("tour", 1); cerrar(); });
-$("b_aj2").addEventListener("click", () => abrir("h_aj"));
 $("b_terminos").addEventListener("click", () => abrir("h_terms"));
 $("b_acepto").addEventListener("click", () => { guardar("terminos", 1); cerrar(); iniciaCred(); if (!leer("tour", 0)) setTimeout(() => window.__tour && window.__tour(), 350); });
 if (!leer("terminos", 0) && sesionOk()) setTimeout(() => abrir("h_terms"), 400)
@@ -474,6 +476,7 @@ $("b_admin").addEventListener("click", () => { location.href = "admin.html"; });
   $("b_salir").addEventListener("click", () => { try { localStorage.removeItem("pelagia_sesion"); } catch (e) {} location.reload(); }); }
 $("b_mas").addEventListener("click", () => abrir("h_rep"));
 $("b_wp").addEventListener("click", () => abrir("h_ruta"));
+$("b_bita").addEventListener("click", () => abrir("h_bita"));
 $("b_chip").addEventListener("click", () => abrir("h_rep"));
 
 const mapa = L.map("mapa", {zoomSnap: 0.25, preferCanvas: true, maxZoom: 13, zoomControl: false, attributionControl: false});
@@ -657,7 +660,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const fr = $("fav_rap"); fr.innerHTML = "";
     fav.forEach(p => { const b = document.createElement("button"); b.textContent = p.nombre; b.classList.toggle("on", p.nombre === LIB.nombre && !pos);
       b.addEventListener("click", () => ponerPuerto(p)); fr.appendChild(b); });
-    const o = document.createElement("button"); o.textContent = "Otro puerto…"; o.addEventListener("click", () => { abrir("h_aj"); $("t_puerto").scrollIntoView(); }); fr.appendChild(o);
+    const o = document.createElement("button"); o.textContent = "Otro puerto…"; o.addEventListener("click", () => { const sp = $("sel_puerto"); sp.focus(); try { sp.showPicker(); } catch (e) {} }); fr.appendChild(o);
   }
   selP.addEventListener("change", () => { const p = listaPuertos.find(q => q.nombre === selP.value); if (p) ponerPuerto(p); });
   $("b_fav").addEventListener("click", () => { const n = LIB.nombre;
@@ -798,7 +801,6 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       () => { if (pqLL === centro) $("pq_donde").textContent = $("pq_donde").textContent.replace("buscando GPS…", "centro del mapa (sin GPS)"); },
       {enableHighAccuracy: true, maximumAge: 30000, timeout: 15000});
   }
-  $("b_pqaqui").addEventListener("click", piqueRapido);
   const btnPq = L.control({position: "bottomleft"});
   btnPq.onAdd = () => { const b = L.DomUtil.create("button", "infobtn pqbtn"); b.type = "button"; b.setAttribute("aria-label", "Registrar pique"); b.textContent = "🎣";
     L.DomEvent.disableClickPropagation(b); b.addEventListener("click", piqueRapido); return b; };
@@ -1060,7 +1062,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     } else { $("i_wpn").textContent = w ? w.nombre : "Waypoint"; $("i_wp").textContent = w ? "sin posición" : "--"; linea.setLatLngs([]); }
     const nav = watchId != null || !!simT || activo != null, inst = $("inst");
     if (inst.hidden === nav) { inst.hidden = !nav; mapa.invalidateSize(); }
-    $("b_gps").textContent = watchId == null ? "Activar GPS" : "Apagar GPS";
+    $("b_gps").hidden = watchId == null;   // el GPS se enciende con «Mi posición»; aqui solo se apaga
     $("t_centrar").textContent = pos ? (seguir ? "Siguiendo" : "Centrar") : "Mi posición";
     $("b_centrar").classList.toggle("on", !!pos && seguir);
   }
@@ -1146,7 +1148,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       if (!t || !t.seg.some(sg => sg.length)) { rastro.setLatLngs([]); toast("No hay track de hoy"); return; }
       if (!arm) { arm = true; b.textContent = "Toca otra vez para borrar"; setTimeout(() => { arm = false; b.textContent = "Borrar track de hoy"; }, 4000); return; }
       arm = false; b.textContent = "Borrar track de hoy"; trks = trks.filter(x => x !== t); guardarTrks(); pintarTrkHoy(); pintarTrks(); toast("Track de hoy borrado"); }); }
-  $("b_wp").addEventListener("click", pintarTrks);
+  $("b_bita").addEventListener("click", pintarTrks);
   addEventListener("pagehide", () => { if (watchId != null) guardarTrks(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && watchId != null) guardarTrks(); });
   pintarTrkHoy(); pintarTrks();
@@ -1265,12 +1267,6 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   $("b_mas").addEventListener("click", reporteDesde); $("b_chip").addEventListener("click", reporteDesde);
   pintarWps(); actualizar(); pintaPiques();
   // boton "¿Dónde pescar?" sobre el mapa
-  const btnDonde = L.control({position: "bottomright"});
-  btnDonde.onAdd = () => { const b = L.DomUtil.create("button", "infobtn dondebtn"); b.type = "button"; b.setAttribute("aria-label", "¿Dónde pescar hoy?");
-    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 12c2.5-3.5 5.5-5 8.5-5 3 0 5.5 2 6.5 5-1 3-3.5 5-6.5 5-3 0-6-1.5-8.5-5Z"/><path d="M7 12 2 8v8z"/><circle cx="17.5" cy="11" r="1" fill="currentColor"/></svg>';
-    L.DomEvent.disableClickPropagation(b);
-    b.addEventListener("click", () => { reporteDesde(); abrir("h_rep"); $("h_rep").scrollTop = 0; }); return b; };
-  btnDonde.addTo(mapa);
 
   // ----- zonas probables (IA) -----
   mapa.createPane("ia").style.zIndex = 370;
@@ -1465,7 +1461,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
       .then(() => { m.textContent = "Listo"; location.reload(); }).catch(() => { m.textContent = "Sin señal: se queda el reporte guardado."; }); });
   window.addEventListener("online", estadoOff); window.addEventListener("offline", estadoOff);
   const abreAj = () => { pintaAjustes(); estadoOff(); };
-  document.querySelector(".ajbtn").addEventListener("click", abreAj); $("b_aj2").addEventListener("click", abreAj);
+  document.querySelector(".ajbtn").addEventListener("click", abreAj);
   pintaP(); pintaAjustes(); estadoOff(); actualizar();
   $("b_tour").addEventListener("click", () => { cerrar(); setTimeout(() => window.__tour(), 250); });
   // aviso "listo sin señal": una vez por reporte, cuando el telefono ya guardo los datos
@@ -1527,7 +1523,6 @@ body.sol .pto{color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:14px}
 .diamante{width:16px;height:16px;background:#FFE600;border:2px solid #000;transform:rotate(45deg)}
 .rem{font:700 12px/1 system-ui,sans-serif;white-space:nowrap;padding:3px 6px;border-radius:8px;transform:translate(-50%,-50%);color:#fff}
 .rem.cal{background:rgba(200,40,30,.85)}.rem.fri{background:rgba(30,100,200,.85)}
-.dondebtn{margin:0 10px 8px 0!important}
 .reglabtn.on{background:#FFE600!important;color:#000!important;border-color:#000!important}
 .pinr{width:30px;height:30px;border-radius:50%;background:#FFE600;color:#000;border:2px solid #000;font:800 15px/26px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .etqr{transform:translate(-50%,-140%);white-space:nowrap;background:rgba(7,19,31,.92);color:#fff;border:1px solid #FFE600;border-radius:10px;padding:5px 9px;font:700 14px/1.25 system-ui,sans-serif;text-align:center;pointer-events:none}
