@@ -2328,7 +2328,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
   sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fillOpacity: 0.12, interactive: false})
       .bindTooltip(esc(z.nombre) + (/munici|ammunition/i.test(z.nombre) ? " (aprox.)" : ""), {permanent: true, direction: "center", className: "zona"}))), true];
   sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
-      .bindTooltip(esc(p.nombre), {permanent: true, direction: "right", offset: [10, 0], className: "punto"}))), true];
+      .bindTooltip(esc(p.nombre), {permanent: true, direction: "bottom", offset: [0, 6], className: "punto"}))), true];
   sobre.marcas = ["Marcas náuticas (OpenSeaMap)", L.layerGroup(C.marcas.map(m => L.circleMarker([m.lat, m.lon], {radius: 5, color: "#000", weight: 1, fillColor: m.color, fillOpacity: 1, interactive: false}))), false];
   // ----- flechas (viento y corrientes) -----
   const flechas = (g, escala, max, paso) => { const lin = [];
@@ -3038,8 +3038,12 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink)}
 .leaflet-popup-content{margin:12px 14px;font-size:15px}
 .leaflet-tooltip{background:rgba(7,19,31,.85);color:#E6F1F5;border:0;box-shadow:none;font-size:13px}
-.leaflet-tooltip.zona{color:#FFB347;font-weight:600}
-.leaflet-tooltip.punto{color:#FFE600;font-weight:700;border:1px solid #FFE600}
+.leaflet-tooltip.zona,.leaflet-tooltip.punto,body.sol .leaflet-tooltip.zona,body.sol .leaflet-tooltip.punto{background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;line-height:1.2;white-space:nowrap;text-align:center}
+.leaflet-tooltip.zona::before,.leaflet-tooltip.punto::before{display:none}
+.leaflet-tooltip.zona{color:#FFB347;font-weight:700;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}
+.leaflet-tooltip.punto{color:#FFE600;font-weight:700;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}
+body.sol .leaflet-tooltip.zona{color:#B85C00;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 1px #fff}
+body.sol .leaflet-tooltip.punto{color:#6B5400;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 1px #fff}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
 .leaflet-tooltip.wpn{background:transparent;border:0;box-shadow:none;padding:0 2px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 .leaflet-tooltip.wpn::before{display:none}
