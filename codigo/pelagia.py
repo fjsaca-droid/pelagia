@@ -1905,8 +1905,8 @@ body.sol #aviso{background:#FFF1C9;color:#000}
 <style>.cfila{display:flex;align-items:center;gap:4px;margin:6px 0}.cnom{width:40px;font-size:14px;opacity:.8}.cc{flex:1;min-width:0;text-align:center;padding-left:4px;padding-right:4px}.cu{font-size:18px;opacity:.8;width:10px}.chem{min-width:44px;padding:0 8px}</style>
 <div class="cfila"><span class="cnom">Lat</span><input id="cla_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="13" aria-label="Lat grados"><span class="cu">°</span><input id="cla_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="20" aria-label="Lat minutos"><span class="cu">'</span><input id="cla_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="30" aria-label="Lat segundos"><span class="cu">"</span><button class="btn chem" id="cla_h" aria-label="Cambiar hemisferio">N</button></div>
 <div class="cfila"><span class="cnom">Lon</span><input id="clo_g" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="89" aria-label="Lon grados"><span class="cu">°</span><input id="clo_m" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="45" aria-label="Lon minutos"><span class="cu">'</span><input id="clo_s" class="txt cc" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="12" aria-label="Lon segundos"><span class="cu">"</span><button class="btn chem" id="clo_h" aria-label="Cambiar hemisferio">W</button></div>
-<div class="fila" style="margin-top:4px"><button class="btn prim" id="b_coord" style="flex:1">Poner pin</button></div>
-<p class="nota" style="margin:0">Grados, minutos y segundos: al poner 2 cifras pasa sola a la siguiente casilla. Si tu GPS da minutos con decimales (20.50), escribe el punto y sigue; deja segundos vacío. Toca N/W para cambiar a S/E. Luego elige «+ WP» o «Navegar».</p>
+<div class="fila" style="margin-top:4px"><button class="btn prim" id="b_coord" style="flex:1">Poner pin</button><button class="btn" id="b_pegar">Pegar ubicación</button></div>
+<p class="nota" style="margin:0">Grados, minutos y segundos: al poner 2 cifras pasa sola a la siguiente casilla. Si tu GPS da minutos con decimales (20.50), escribe el punto y sigue; deja segundos vacío. Toca N/W para cambiar a S/E. Luego elige «+ WP» o «Navegar». «Pegar ubicación» lee un mensaje copiado (de Pelagia, Google Maps o coordenadas sueltas) y pone el pin.</p>
 <h3>Waypoints</h3>
 <div id="l_wps"></div>
 <div class="fila"><label class="btn" for="f_gpx">Importar GPX</label><input id="f_gpx" type="file" accept=".gpx,application/gpx+xml" hidden>
@@ -2531,6 +2531,26 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     const ll = L.latLng(la, lo); cerrar(); mapa.setView(ll, Math.max(mapa.getZoom(), 9));
     lectLL = ll; mira.setLatLng(ll).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); };
   $("b_coord").addEventListener("click", ubicarCoord);
+  // ----- ubicaciones compartidas: enlace "Abrir en Pelagia" (#p=lat,lon) y "Pegar ubicacion" -----
+  function leerUbicacion(tx) { if (!tx) return null; tx = String(tx); let m, la, lo;
+    if ((m = tx.match(/[#&?]p=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)) || (m = tx.match(/\((-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)\)/)) ||
+        (m = tx.match(/[?&](?:q|ll|query)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)) || (m = tx.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/))) { la = +m[1]; lo = +m[2]; }
+    else if ((m = tx.match(/(\d{1,2})°\s*(\d{1,2}(?:[.,]\d+)?)'?\s*([NS])[\s,;]+(\d{1,3})°\s*(\d{1,2}(?:[.,]\d+)?)'?\s*([EWO])/i))) {
+      la = +m[1] + parseFloat(m[2].replace(",", ".")) / 60; lo = +m[4] + parseFloat(m[5].replace(",", ".")) / 60;
+      if (/s/i.test(m[3])) la = -la; if (/[wo]/i.test(m[6])) lo = -lo; }
+    else if ((m = tx.match(/(-?\d{1,2}\.\d{3,})\s*[,; ]\s*(-?\d{1,3}\.\d{3,})/))) { la = +m[1]; lo = +m[2]; }
+    else return null;
+    return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? L.latLng(la, lo) : null; }
+  function irPunto(ll, aviso) { cerrar(); mapa.setView(ll, Math.max(mapa.getZoom(), 10));
+    lectLL = ll; mira.setLatLng(ll).addTo(mapa); refrescarLect(); $("lect").classList.add("on"); if (!PROF) cargarProf(); if (aviso) toast(aviso); }
+  $("b_pegar").addEventListener("click", () => {
+    const usar = tx => { const ll = leerUbicacion(tx); if (ll) irPunto(ll, "Ubicación pegada: elige «+ WP» o «Navegar»"); else if (tx) toast("No encontré coordenadas en lo que pegaste"); };
+    const pedir = () => usar(window.prompt("Pega aquí el mensaje con la ubicación:") || "");
+    try { navigator.clipboard.readText().then(t => leerUbicacion(t) ? usar(t) : pedir(), pedir); } catch (e) { pedir(); } });
+  { const llH = leerUbicacion(location.hash);   // abierto desde un enlace "Abrir en Pelagia"
+    if (llH) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      setTimeout(() => irPunto(llH, "Ubicación compartida: elige «+ WP» o «Navegar»"), 900); }
+    addEventListener("hashchange", () => { const ll = leerUbicacion(location.hash); if (ll) irPunto(ll, "Ubicación compartida"); }); }
   $("cla_h").addEventListener("click", e => { e.target.textContent = e.target.textContent === "N" ? "S" : "N"; });
   $("clo_h").addEventListener("click", e => { e.target.textContent = e.target.textContent === "W" ? "E" : "W"; });
   CC.forEach((id, i) => { const el = $(id);
@@ -2549,7 +2569,8 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
     compartirTx(tx, "Punto de pesca"); });
   // ----- compartir: hoja del telefono; si no hay, copia al portapapeles; si tampoco, WhatsApp -----
   function coordTx(ll) { return gm(ll.lat, "lat") + " " + gm(ll.lng, "lon") + "\n(" + ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5) + ")"; }
-  function mapsUrl(ll) { return "https://maps.google.com/?q=" + ll.lat.toFixed(5) + "," + ll.lng.toFixed(5); }
+  function mapsUrl(ll) { return "Abrir en Pelagia: https://fjsaca-droid.github.io/pelagia/#p=" + ll.lat.toFixed(5) + "," + ll.lng.toFixed(5) +
+    "\nGoogle Maps: https://maps.google.com/?q=" + ll.lat.toFixed(5) + "," + ll.lng.toFixed(5); }
   function compartirTx(tx, titulo) {
     const porWa = () => window.open("https://wa.me/?text=" + encodeURIComponent(tx), "_blank", "noopener");
     const copiar = () => { try { navigator.clipboard.writeText(tx).then(() => toast("Copiado: pégalo en WhatsApp o mensaje"), porWa); } catch (e) { porWa(); } };
