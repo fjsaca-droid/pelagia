@@ -2325,7 +2325,7 @@ Promise.all([fetch("capas.json?v=" + VER, {cache: "no-store"}).then(r => r.json(
         html: (cal ? "▲ +" : "▼ −") + Math.abs(r.cm).toFixed(0) + " cm"})}).addTo(capaRem); }); };
   armarRem(C.alt_lineas, C.remolinos);
   if ((C.remolinos || []).length || (C.alt_lineas && C.alt_lineas.features.length)) sobre.remolinos = ["Remolinos (altimetría)", capaRem, false];
-  sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fillOpacity: 0.12, interactive: false})
+  sobre.zonas = ["Zonas", L.layerGroup(C.zonas.map(z => L.polygon(z.esquinas, {color: "#FF8C00", weight: 2, dashArray: "8 6", fill: false, interactive: false})
       .bindTooltip(esc(z.nombre) + (/munici|ammunition/i.test(z.nombre) ? " (aprox.)" : ""), {permanent: true, direction: "center", className: "zona"}))), true];
   sobre.puntos = ["Mis puntos", L.layerGroup(C.puntos.map(p => L.marker([p.lat, p.lon], {icon: L.divIcon({className: "", html: '<div class="diamante"></div>', iconSize: [16, 16]}), interactive: false})
       .bindTooltip(esc(p.nombre), {permanent: true, direction: "bottom", offset: [0, 6], className: "punto"}))), true];
@@ -3040,10 +3040,7 @@ body.sol .leaflet-control-zoom a{background:#fff!important;color:#000!important}
 .leaflet-tooltip{background:rgba(7,19,31,.85);color:#E6F1F5;border:0;box-shadow:none;font-size:13px}
 .leaflet-tooltip.zona,.leaflet-tooltip.punto,body.sol .leaflet-tooltip.zona,body.sol .leaflet-tooltip.punto{background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;line-height:1.2;white-space:nowrap;text-align:center}
 .leaflet-tooltip.zona::before,.leaflet-tooltip.punto::before{display:none}
-.leaflet-tooltip.zona{color:#FFB347;font-weight:700;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}
-.leaflet-tooltip.punto{color:#FFE600;font-weight:700;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}
-body.sol .leaflet-tooltip.zona{color:#B85C00;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 1px #fff}
-body.sol .leaflet-tooltip.punto{color:#6B5400;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 1px #fff}
+.leaflet-tooltip.zona,.leaflet-tooltip.punto,body.sol .leaflet-tooltip.zona,body.sol .leaflet-tooltip.punto{color:#000;font-weight:700;text-shadow:none}
 body.sol .leaflet-tooltip{background:#fff;color:#000;border:1px solid #000;font-size:15px}
 .leaflet-tooltip.wpn{background:transparent;border:0;box-shadow:none;padding:0 2px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 .leaflet-tooltip.wpn::before{display:none}
