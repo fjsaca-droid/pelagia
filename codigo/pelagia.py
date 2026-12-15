@@ -63,13 +63,14 @@ SST_RESPALDO = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="jplMUR
            var="analysed_sst", dims=3, stride=5, dias=1)
 CHL_RESPALDO = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="nesdisVHNnoaa20chlaDaily",
            var="chlor_a", dims=4, stride=2, dias=5)
+CHL_RESPALDO_360 = dict(CHL_RESPALDO, ds="nesdisVHNnoaa20chlaDaily_Lon0360", lon360=True)   # mismo producto, longitudes 0-360
 CHL = [dict(server="https://coastwatch.noaa.gov/erddap", ds=d, var="chlor_a", dims=4, stride=1, dias=5)
        for d in ("noaacwS3AOLCIchlaDaily", "noaacwS3BOLCIchlaDaily")]  # Sentinel-3A y 3B, 4 km, 7 dias
 
 
 def url_erddap(src, lat_desc):
     la = f"({LAT_MAX}):{src['stride']}:({LAT_MIN})" if lat_desc else f"({LAT_MIN}):{src['stride']}:({LAT_MAX})"
-    lo = f"({LON_MIN}):{src['stride']}:({LON_MAX})"
+    lo = f"({LON_MIN + 360}):{src['stride']}:({LON_MAX + 360})" if src.get("lon360") else f"({LON_MIN}):{src['stride']}:({LON_MAX})"
     atras = src.get("atras", 0)
     t = (f"[last-{atras}]" if atras else "[(last)]") if src["dias"] == 1 else f"[last-{src['dias'] - 1}:1:last]"
     alt = "[0]" if src["dims"] == 4 else ""
@@ -109,12 +110,13 @@ def bajar(src):
     fechas = set()
     for f in filas:
         t, lat, lon, val = f[0], float(f[-3]), float(f[-2]), f[-1]
+        if lon > 180: lon -= 360
         fechas.add(t[:10])
         if val in ("NaN", ""):
             continue
         datos.setdefault((lat, lon), []).append(float(val))
     lats = sorted({k[0] for k in datos} | {float(f[-3]) for f in filas})
-    lons = sorted({float(f[-2]) for f in filas})
+    lons = sorted({float(f[-2]) - (360 if float(f[-2]) > 180 else 0) for f in filas})
     li = {v: i for i, v in enumerate(lats)}
     lj = {v: j for j, v in enumerate(lons)}
     grid = np.full((len(lats), len(lons)), np.nan)
@@ -3190,6 +3192,20 @@ body.sol .etqr{background:#fff;color:#000;border-color:#000}body.sol .etqr small
 """
 
 
+def salida_previa_chl():
+    """(lats, lons, chl, fecha) del datos.json/capas.json que ya esta en la carpeta de salida, o None."""
+    import json
+    try:
+        carpeta = sys.argv[sys.argv.index("--salida") + 1]
+        g = json.load(open(os.path.join(carpeta, "datos.json"), encoding="utf-8"))["chl"]
+        fecha = json.load(open(os.path.join(carpeta, "capas.json"), encoding="utf-8"))["fechas"]["chl"]
+        la = g["lat0"] + g["dlat"] * np.arange(g["nlat"]); lo = g["lon0"] + g["dlon"] * np.arange(g["nlon"])
+        v = np.array([np.nan if x is None else x for x in g["v"]], float).reshape(g["nlat"], g["nlon"])
+        return la, lo, v, fecha
+    except Exception:
+        return None
+
+
 def main():
     es_demo = "--demo" in sys.argv
     print("Pelagia -", "DEMO (datos simulados)" if es_demo else "NOAA en vivo")
@@ -3257,7 +3273,19 @@ def main():
                     print("  aviso: sin", c["ds"], e2)
         if not partes:
             print("  uso clorofila de respaldo (NOAA-20 VIIRS)")
-            partes = [bajar(CHL_RESPALDO)]
+            try:
+                try:
+                    partes = [bajar(CHL_RESPALDO)]
+                except Exception as e:
+                    print("  aviso:", e); partes = [bajar(CHL_RESPALDO_360)]
+            except Exception as e:
+                # ultimo recurso: la clorofila del reporte anterior (en la carpeta de salida), para no perder el reporte entero
+                print("  aviso: sin clorofila de respaldo:", e)
+                ant = salida_previa_chl()
+                if ant is None:
+                    raise
+                print(f"  uso la clorofila del reporte anterior ({ant[3]})")
+                partes = [ant]
         la2, lo2 = partes[0][0], partes[0][1]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
