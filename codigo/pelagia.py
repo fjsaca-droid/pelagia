@@ -567,7 +567,7 @@ def a_f(c):
 
 
 def mapa(lats, lons, grid, titulo, archivo, cmap, etiqueta, norm=None, cortes=None,
-         bati=None, zoom=None, vmin=None, vmax=None, cortes_fc=None):
+         bati=None, zoom=None, vmin=None, vmax=None, cortes_fc=None, estimado=None):
     la0, la1, lo0, lo1 = zoom if zoom else (LAT_MIN, LAT_MAX, LON_MIN, LON_MAX)
     paso = 10 / 60 if zoom else 1.0
     fig, ax = plt.subplots(figsize=(9, 8) if zoom else (11, 8), dpi=130)
@@ -592,10 +592,19 @@ def mapa(lats, lons, grid, titulo, archivo, cmap, etiqueta, norm=None, cortes=No
     if etiqueta == "°F" and NUBES[0] is not None and NUBES[0].shape == grid.shape:
         ax.pcolormesh(lons, lats, np.where(NUBES[0], 1.0, np.nan), cmap=matplotlib.colors.ListedColormap(["#C8CED3"]),
                       shading="auto")
+    if estimado is not None and estimado.shape == grid.shape and estimado.any():   # dato estimado bajo nubes: rayado
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ax.contourf(lons, lats, estimado.astype(float), levels=[0.5, 1.5], colors="none", hatches=["////"])
     if bati is not None:
         bl, bo, bp = bati
-        pies = [120, 300, 600, 1000, 3000, 10000] if not zoom else NIVELES_PIES
-        cs = ax.contour(bo, bl, bp, levels=[p * 0.3048 for p in pies], colors="black", linewidths=0.5, alpha=0.7)
+        if zoom:   # mapas de El Salvador: isobatas negras y marcadas, con mas niveles en lo hondo (como las cartas de pesca)
+            pies = NIVELES_PIES_SV
+            cs = ax.contour(bo, bl, bp, levels=[p * 0.3048 for p in pies], colors="black",
+                            linewidths=[1.1 if p >= 1000 else 0.8 for p in pies], alpha=0.9)
+        else:
+            pies = [120, 300, 600, 1000, 3000, 10000]
+            cs = ax.contour(bo, bl, bp, levels=[p * 0.3048 for p in pies], colors="black", linewidths=0.5, alpha=0.7)
         ax.clabel(cs, fmt=lambda v: f"{round(v / 0.3048):,} ft".replace(",", " "), fontsize=6.5, inline=True)
     if cortes_fc is not None:
         for f in cortes_fc["features"]:
@@ -769,6 +778,21 @@ def _contornos_geojson(lats, lons, grid, niveles, prop):
 
 
 NIVELES_PIES = [60, 120, 180, 300, 600, 1000, 2000, 3000, 5000, 10000, 15000]
+NIVELES_PIES_SV = [60, 120, 180, 300, 600, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000]   # imagenes de El Salvador
+
+
+def escala_sv(lats, lons, grid_f):
+    """Escala de color de las imagenes de El Salvador: solo el agua del recuadro (percentil 1 a 99), minimo 4 °F,
+    en medios grados. Mas angosta que la regional para que los cortes se vean como en las cartas de pesca."""
+    z = ZOOM_SV
+    caja = (lats[:, None] >= z[0]) & (lats[:, None] <= z[1]) & (lons[None, :] >= z[2]) & (lons[None, :] <= z[3])
+    vals = grid_f[caja & ~np.isnan(grid_f)]
+    if vals.size < 50:
+        return None
+    a, b = math.floor(np.percentile(vals, 1) * 2) / 2, math.ceil(np.percentile(vals, 99) * 2) / 2
+    if b - a < 4:
+        c = (a + b) / 2; a, b = math.floor((c - 2) * 2) / 2, math.ceil((c + 2) * 2) / 2
+    return a, b
 NIVELES_PROF = [round(p * 0.3048, 3) for p in NIVELES_PIES]   # se dibujan en pies; el dato esta en metros
 
 
@@ -3260,9 +3284,23 @@ def main():
             print("  aviso: sin linea de tiempo:", e)
     print("  generando mapas ...")
     bati_sv = (bati_fina if (not es_demo and bati_fina is not None) else bati)
-    mapa(la, lo, sst_f, f"El Salvador · temperatura (°F) · {f_sst} · {fuente_sst}",
-         os.path.join(carpeta, "temperatura_sv.png"), CMAP_T, "°F", bati=bati_sv, zoom=ZOOM_SV, vmin=fmin, vmax=fmax,
-         cortes_fc=cortes_fc)
+    # El Salvador: grilla fina de 2 km (si hay), suavizada 3x, con su propia escala de color
+    sv = (la, lo, sst_f, None)
+    if sst_fz is not None:
+        try:
+            F = 3
+            gf = _mas_fino(a_f(sst_fz[2]), F)
+            ii = np.clip(np.round(np.linspace(0, sst_fz[2].shape[0] - 1, gf.shape[0])).astype(int), 0, sst_fz[2].shape[0] - 1)
+            jj = np.clip(np.round(np.linspace(0, sst_fz[2].shape[1] - 1, gf.shape[1])).astype(int), 0, sst_fz[2].shape[1] - 1)
+            sv = (np.linspace(sst_fz[0][0], sst_fz[0][-1], gf.shape[0]), np.linspace(sst_fz[1][0], sst_fz[1][-1], gf.shape[1]),
+                  gf, sst_fz[3][np.ix_(ii, jj)] & ~np.isnan(gf))
+        except Exception as e:
+            print("  aviso: El Salvador sin grilla fina:", e)
+    esc = escala_sv(sv[0], sv[1], sv[2]) or (fmin, fmax)
+    print(f"  escala El Salvador: {esc[0]} a {esc[1]} °F")
+    mapa(sv[0], sv[1], sv[2], f"El Salvador · temperatura (°F) · {f_sst} · {fuente_sst}",
+         os.path.join(carpeta, "temperatura_sv.png"), CMAP_T, "°F", bati=bati_sv, zoom=ZOOM_SV, vmin=esc[0], vmax=esc[1],
+         cortes_fc=cortes_fc, estimado=sv[3])
     mapa(la, lo, sst_f, f"Cortes detectados (°F) · {f_sst} · {fuente}",
          os.path.join(carpeta, "cortes.png"), CMAP_T, "°F", bati=bati, vmin=fmin, vmax=fmax, cortes_fc=cortes_fc)
     mapa(la, lo, sst_f, f"Pacífico de Centroamérica · temperatura (°F) · {f_sst}",
@@ -3272,8 +3310,10 @@ def main():
     extra = ""
     if sst_nubes and fuente_sst.startswith("pase"):
         ln, lon_n, gn, fn = sst_nubes
-        mapa(ln, lon_n, a_f(gn), f"El Salvador · promedio sin nubes MUR (°F) · {fn}",
-             os.path.join(carpeta, "sin_nubes_sv.png"), CMAP_T, "°F", bati=bati, zoom=ZOOM_SV, vmin=fmin, vmax=fmax)
+        gn3 = _mas_fino(a_f(gn), 3)   # grilla de 5 km: suavizada 3x para que no se vean los cuadros
+        ln, lon_n = np.linspace(ln[0], ln[-1], gn3.shape[0]), np.linspace(lon_n[0], lon_n[-1], gn3.shape[1])
+        mapa(ln, lon_n, gn3, f"El Salvador · promedio sin nubes MUR (°F) · {fn}",
+             os.path.join(carpeta, "sin_nubes_sv.png"), CMAP_T, "°F", bati=bati_sv, zoom=ZOOM_SV, vmin=esc[0], vmax=esc[1])
         extra = '<h2>Promedio sin nubes (MUR)</h2><img src="sin_nubes_sv.png" alt="Temperatura sin nubes El Salvador">'
 
     nm, rumbo = distancia_rumbo(PUERTOS["La Libertad"], (blat, blon))
