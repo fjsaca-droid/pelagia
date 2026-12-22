@@ -3,6 +3,6 @@ PELAGIA - Reporte del 2026-12-21 (NOAA CoastWatch, promedio sin nubes (MUR, resp
 Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°33'N 89°21'W
   56 millas náuticas al S de La Libertad
   Temperatura en el corte: 86.0 °F / 30.0 °C  (cambio de 0.03 °C por km)
-  Clorofila: 0.11 mg/m³ - agua azul limpia
+  Clorofila: 0.09 mg/m³ - agua azul limpia
 
 Rango de temperatura en la zona: 82.4 a 87.8 °F (28.0 a 31.0 °C)
