@@ -61,6 +61,8 @@ SST_SIN_NUBES = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="jplMU
            var="analysed_sst", dims=3, stride=5, dias=1)
 SST_RESPALDO = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="jplMURSST41",
            var="analysed_sst", dims=3, stride=5, dias=1)
+SST_RESPALDO_BLEND = dict(server="https://coastwatch.noaa.gov/erddap", ds="noaacwBLENDEDsstDNDaily",
+           var="analysed_sst", dims=3, stride=1, dias=1)   # analisis sin nubes de NOAA, 5 km: si MUR tampoco responde
 CHL_RESPALDO = dict(server="https://coastwatch.pfeg.noaa.gov/erddap", ds="nesdisVHNnoaa20chlaDaily",
            var="chlor_a", dims=4, stride=2, dias=5)
 CHL_RESPALDO_360 = dict(CHL_RESPALDO, ds="nesdisVHNnoaa20chlaDaily_Lon0360", lon360=True)   # mismo producto, longitudes 0-360
@@ -3227,12 +3229,21 @@ def main():
                 fuente_sst = "pase de la tarde (NOAA ACSPO)"
             except Exception as e2:
                 print("  aviso: servidor principal de NOAA sin respuesta, uso el respaldo (MUR):", e2)
-                la, lo, sst, f_sst = bajar(SST_RESPALDO)
-                fuente_sst = "promedio sin nubes (MUR, respaldo)"
+                try:
+                    la, lo, sst, f_sst = bajar(SST_RESPALDO)
+                    fuente_sst = "promedio sin nubes (MUR, respaldo)"
+                except Exception as e3:
+                    print("  aviso: MUR sin respuesta, uso el analisis Blended de NOAA:", e3)
+                    la, lo, sst, f_sst = bajar(SST_RESPALDO_BLEND)
+                    fuente_sst = "analisis sin nubes (NOAA Blended, respaldo)"
         try:
             sst_nubes = bajar(SST_SIN_NUBES)
         except Exception as e:
             print("  aviso: no se pudo bajar MUR:", e)
+            try:
+                sst_nubes = bajar(SST_RESPALDO_BLEND)
+            except Exception as e4:
+                print("  aviso: tampoco el Blended de NOAA:", e4)
         nubes = None
         if sst_nubes:   # mar segun MUR (sin nubes): lo que falta en el pase de la tarde sobre el mar son nubes
             mi = np.abs(sst_nubes[0][None, :] - la[:, None]).argmin(1)
