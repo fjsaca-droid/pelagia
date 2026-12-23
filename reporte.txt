@@ -5,4 +5,4 @@ Corte de temperatura más fuerte a menos de 80 mn de La Libertad: 12°33'N 89°2
   Temperatura en el corte: 86.0 °F / 30.0 °C  (cambio de 0.03 °C por km)
   Clorofila: 0.09 mg/m³ - agua azul limpia
 
-Rango de temperatura en la zona: 82.4 a 87.8 °F (28.0 a 31.0 °C)
+Rango de temperatura en la zona: 82.5 a 88.0 °F (28.1 a 31.1 °C)
